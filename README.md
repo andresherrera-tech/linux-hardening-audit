@@ -6,7 +6,7 @@ script de **solo lectura** (`audit.sh`, 38 controles) y corrige un subconjunto
 sobre un **laboratorio descartable** con usuarios, archivos y un servicio HTTP
 de juguete.
 
-La página del proyecto se abre con doble clic en `index.html`; no necesita
+La página del proyecto se abre con doble clic en `index.html`. No necesita
 servidor, dependencias ni internet.
 
 ## Idea
@@ -69,7 +69,7 @@ Once controles pasaron a `PASS`:
 | `FS-05` | WARN | PASS | homes sin permisos para otros |
 | `KRN-02` | FAIL | PASS | `dmesg_restrict=1` |
 
-Evidencia cruda en `docs/samples/antes.txt` y `docs/samples/despues.txt`; el
+Evidencia cruda en `docs/samples/antes.txt` y `docs/samples/despues.txt`. El
 inventario del sistema, en `inventario-antes.txt` e `inventario-despues.txt`.
 
 ## Los 38 controles
@@ -88,7 +88,7 @@ Catálogo completo, con valor esperado y estado: `docs/hardening-checklist.md`.
 ## Uso
 
 ```bash
-# auditoría (solo lectura; con sudo evalúa ACC-02 y NET-01)
+# auditoría (solo lectura. Con sudo evalúa ACC-02 y NET-01)
 sudo ./audit.sh
 
 # guardar evidencia
@@ -109,9 +109,9 @@ bloqueo de `sudo`.
 
 | ID | Severidad | Pendiente | Motivo |
 |---|---|---|---|
-| `SYS-02` | ALTA | 35 paquetes actualizables | Requiere `apt upgrade`; se documenta, no se automatiza |
+| `SYS-02` | ALTA | 35 paquetes actualizables | Requiere `apt upgrade`. Se documenta, no se automatiza |
 | `SYS-05` | MEDIA | AppArmor deshabilitado | Límite de WSL2: el kernel no expone el LSM |
-| `ACC-07` | MEDIA | `pam_faillock` | Edición de PAM; riesgo de bloquear el acceso |
+| `ACC-07` | MEDIA | `pam_faillock` | Edición de PAM. Riesgo de bloquear el acceso |
 | `ACC-08` | MEDIA | `pam_pwquality` | Requiere paquete y edición de PAM |
 | `LOG-02` | ALTA | `auditd` inactivo | El kernel de WSL niega el netlink de auditoría |
 
@@ -167,15 +167,4 @@ bash tests/smoke.sh
 Corre `bash -n`, `shellcheck`, ejecuta la auditoría y verifica que imprima los
 38 controles. El dry-run de `hardening.sh` no cambia nada.
 
-## Honestidad
 
-Es un ejercicio de laboratorio, no experiencia laboral remunerada. Los datos
-salen de un Ubuntu real en WSL2; AppArmor y `auditd` se documentan como límites
-del entorno, no como algo "arreglado". No hay métricas de negocio ni datos de
-clientes, y las salidas publicadas tienen hostname y usuario redactados.
-
-## Fundamento público
-
-Criterios alineados con CIS Benchmarks para Ubuntu Linux y NIST SP 800-123
-(Guide to General Server Security). Las referencias son de dominio público; no
-se copiaron controles de forma literal ni se atribuye cumplimiento formal.
