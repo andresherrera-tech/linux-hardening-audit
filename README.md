@@ -6,9 +6,6 @@ script de **solo lectura** (`audit.sh`, 38 controles) y corrige un subconjunto
 sobre un **laboratorio descartable** con usuarios, archivos y un servicio HTTP
 de juguete.
 
-La página del proyecto se abre con doble clic en `index.html`. No necesita
-servidor, dependencias ni internet.
-
 ## Idea
 
 Un servidor sin revisar no se sabe si está bien: se supone. Este proyecto
@@ -129,7 +126,6 @@ conserva modo y dueño del archivo original.
 
 ```text
 linux-hardening-audit/
-├── index.html
 ├── README.md
 ├── entrevista.md
 ├── audit.sh

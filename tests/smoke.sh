@@ -7,7 +7,7 @@ fail=0
 say() { printf '%s\n' "$*"; }
 
 say "== archivos =="
-for f in README.md index.html entrevista.md docs/evidence.md \
+for f in README.md entrevista.md docs/evidence.md \
          docs/hardening-checklist.md docs/tradeoffs.md docs/cierre.md lab/README.md \
          docs/samples/antes.txt docs/samples/despues.txt \
          docs/samples/inventario-antes.txt docs/samples/inventario-despues.txt \
