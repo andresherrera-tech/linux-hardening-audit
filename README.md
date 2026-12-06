@@ -1,7 +1,7 @@
 # Hardening y auditoría de un servidor Linux
 
-Audita un Ubuntu 24.04 con un
-script de **solo lectura** (`audit.sh`, 38 controles) y corrige un subconjunto
+Audita un Ubuntu 24.04 con un script de **solo lectura** (`audit.sh`, 38
+controles) y corrige un subconjunto
 **reversible** con backup y rollback (`hardening.sh`). El escenario se practica
 sobre un **laboratorio descartable** con usuarios, archivos y un servicio HTTP
 de juguete.
