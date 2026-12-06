@@ -1,0 +1,11 @@
+# Archivos generados en local que no van al repositorio
+
+# Backups de hardening.sh: viven en /var/backups/linux-hardening-audit/
+backups/
+
+# Temporales de editor y del sistema
+*~
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db

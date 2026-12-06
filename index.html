@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hardening y auditoría de un servidor Linux — 38 controles, laboratorio descartable, evidencia antes/después y remediación reversible.">
+  <title>Hardening Linux · Andrés Herrera</title>
+  <style>
+    :root { --bg:#07090d; --panel:#10151d; --line:rgba(255,255,255,.12); --text:#f2f5f0; --muted:#8b95a5; --lime:#c9f24d; --cyan:#4de3ff; --mono:ui-monospace,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:"Arial Narrow",Arial,sans-serif; line-height:1.55; }
+    .wrap { width:min(100% - 40px, 980px); margin-inline:auto; }
+    header { padding:36px 0 24px; border-bottom:1px solid var(--line); }
+    .tag { color:var(--lime); font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; }
+    h1 { margin:12px 0 8px; font-size:clamp(34px,7vw,70px); line-height:.95; letter-spacing:-.05em; text-transform:uppercase; }
+    .lead { max-width:700px; color:var(--muted); font-size:17px; }
+    section { padding:34px 0; border-bottom:1px solid var(--line); }
+    h2 { margin:0 0 16px; font-family:var(--mono); font-size:13px; letter-spacing:.14em; color:var(--cyan); text-transform:uppercase; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); padding:20px; }
+    .card b { display:block; color:var(--lime); font-family:var(--mono); font-size:11px; margin-bottom:8px; }
+    .card p { margin:0; color:#c8cfd8; font-size:14px; }
+    pre { background:#0b0e13; border:1px solid var(--line); padding:18px; overflow:auto; font-family:var(--mono); font-size:12px; color:var(--lime); }
+    ul { color:#c8cfd8; font-size:14px; padding-left:18px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
+    th { color:var(--cyan); font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+    td { color:#c8cfd8; }
+    .ok { color:var(--lime); font-family:var(--mono); }
+    .bad { color:#ff7a7a; font-family:var(--mono); }
+    .skip { color:var(--muted); font-family:var(--mono); }
+    a { color:var(--lime); font-family:var(--mono); font-size:12px; }
+    a:hover { color:#fff; }
+    .nav { display:flex; gap:18px; flex-wrap:wrap; margin-top:18px; }
+    .duo { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .duo pre { font-size:11px; margin:0; }
+    @media (max-width:760px) { .grid, .duo { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="tag">LAB · HARDENING LINUX / SOC NIVEL 1</span>
+      <h1>Hardening y auditoría<br>de un servidor Linux</h1>
+      <p class="lead">38 controles medibles sobre un Ubuntu real, un laboratorio descartable con usuarios y servicios de juguete, evidencia antes/después y una remediación que se puede deshacer. Lo que se supone, acá se mide.</p>
+      <div class="nav">
+        <a href="../../bento/index.html">← Volver al portafolio</a>
+        <a href="README.md">README</a>
+        <a href="docs/guia-proyecto-04.pdf">Guía (PDF)</a>
+        <a href="docs/bitacora-comandos.pdf">Bitácora (PDF)</a>
+        <a href="docs/evidence.md">Evidencia</a>
+        <a href="docs/hardening-checklist.md">Catálogo</a>
+        <a href="docs/tradeoffs.md">Tradeoffs</a>
+        <a href="entrevista.md">Entrevista</a>
+        <a href="audit.sh">audit.sh</a>
+        <a href="hardening.sh">hardening.sh</a>
+        <a href="lab/README.md">Lab</a>
+      </div>
+    </header>
+
+    <section>
+      <h2>Qué hace</h2>
+      <p class="lead">Dos scripts separados por responsabilidad: uno mira, el otro corrige. Nada se aplica sin un flag explícito y todo cambio deja backup.</p>
+      <div class="grid">
+        <div class="card"><b>AUDITORÍA</b><p><code>audit.sh</code> es de solo lectura: usa <code>stat</code>, <code>ss</code>, <code>sysctl</code> y <code>dpkg -s</code>. No escribe, no instala, no reinicia.</p></div>
+        <div class="card"><b>38 CONTROLES</b><p>Seis grupos: SYS, ACC, NET, FS, KRN y LOG. Cada uno reporta severidad y estado. Un <code>SKIP</code> nunca cuenta como <code>PASS</code>.</p></div>
+        <div class="card"><b>REMEDIACIÓN</b><p><code>hardening.sh</code> aplica solo lo reversible: sysctl y <code>login.defs</code>. Dry-run por defecto, <code>--apply</code> y <code>--rollback</code>.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Laboratorio descartable</h2>
+      <p class="lead">El brief pide usuarios y servicios de juguete, no una máquina real. Estos scripts crean y retiran el escenario.</p>
+      <div class="duo">
+        <pre>// lo que se crea a propósito
+toy-ana        cuenta común, sin sudo
+toy-svc        cuenta de servicio sin login
+0.0.0.0:8080   HTTP de juguete expuesto
+open.conf      archivo 666 en /etc/toy-lab
+secret.txt     archivo 666 en /srv/toy-app
+127.0.0.1:2222 SSH local, nunca expuesto</pre>
+        <pre>// scripts del lab
+lab/setup-lab.sh       crea usuarios y servicio
+lab/hardening-lab.sh   SSH, ufw, auditd, permisos
+lab/teardown-lab.sh    retira todo
+lab/inventory.sh       ss, id, systemctl, journalctl
+
+// el hardening manual del brief queda
+// automatizado y es reversible con --revert</pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>Resultado antes / después</h2>
+      <p class="lead">Mismo equipo, misma política, dos fotos separadas por la remediación completa.</p>
+      <div class="duo">
+        <pre>// antes
+38 controles
+PASS 22 | FAIL 13 | WARN 3 | SKIP 0
+Cumplimiento: 62%
+
+// después de --apply + hardening-lab
+38 controles
+PASS 33 | FAIL  5 | WARN 0 | SKIP 0
+Cumplimiento: 86%</pre>
+        <pre>// 11 controles a PASS
+ACC-03  PermitRootLogin no
+ACC-04  PasswordAuthentication no
+ACC-06  MaxAuthTries 3
+ACC-09  UMASK=027 PASS_MAX_DAYS=90
+NET-01  ufw activo
+NET-02  sin puertos en 0.0.0.0
+NET-04  accept_redirects 0/0
+NET-05  accept_source_route 0/0
+FS-04   sin world-writable en /etc
+FS-05   homes sin permisos para otros
+KRN-02  dmesg_restrict=1
+
+// salida real en docs/samples/</pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>Qué queda pendiente</h2>
+      <p class="lead">Cinco fallos quedan a propósito fuera del script automático, por riesgo o por límite del entorno.</p>
+      <table>
+        <tr><th>ID</th><th>Sev</th><th>Pendiente</th><th>Motivo</th></tr>
+        <tr><td>SYS-02</td><td>ALTA</td><td>35 paquetes actualizables</td><td><code>apt upgrade</code> manual</td></tr>
+        <tr><td>SYS-05</td><td>MEDIA</td><td>AppArmor deshabilitado</td><td>Límite de WSL2</td></tr>
+        <tr><td>ACC-07</td><td>MEDIA</td><td><code>pam_faillock</code></td><td>Riesgo de bloquear acceso</td></tr>
+        <tr><td>ACC-08</td><td>MEDIA</td><td><code>pam_pwquality</code></td><td>Paquete + PAM</td></tr>
+        <tr><td>LOG-02</td><td>ALTA</td><td><code>auditd</code> inactivo</td><td>El kernel de WSL niega el netlink</td></tr>
+      </table>
+      <p class="lead">Los cuatro controles de SSH se evaluaron de verdad: el laboratorio instaló un servidor solo en <code>127.0.0.1:2222</code>, sin exponerlo a la red.</p>
+    </section>
+
+    <section>
+      <h2>Cómo se reproduce</h2>
+      <pre>$ sudo bash lab/setup-lab.sh
+$ sudo bash audit.sh | tee docs/samples/antes.txt
+
+$ sudo bash hardening.sh          # plan, no cambia nada
+$ sudo bash hardening.sh --apply  # backup + cambios reversibles
+$ sudo bash lab/hardening-lab.sh  # SSH, ufw, permisos
+
+$ sudo bash audit.sh | tee docs/samples/despues.txt
+$ sudo bash hardening.sh --rollback   # deshacer</pre>
+      <p class="lead">Entorno: Ubuntu 24.04.5 en WSL2, kernel <code>6.18.58.1-microsoft-standard-WSL2</code>. La reproducción paso a paso está en <a href="lab/README.md">lab/README.md</a>.</p>
+    </section>
+
+    <section>
+      <h2>Qué demuestra</h2>
+      <ul>
+        <li>Auditoría reproducible con criterio: severidad, estado y detalle por control.</li>
+        <li>Diferencia entre <code>SKIP</code> y <code>PASS</code>: un control no evaluado no es un control cumplido.</li>
+        <li>Remediación con mínimo privilegio: solo lo reversible, con dry-run, backup y rollback.</li>
+        <li>Laboratorio descartable: las fallas se crean a propósito y se retiran sin tocar la máquina principal.</li>
+        <li>Evidencia antes/después con salidas reales, inventario de puertos, usuarios y servicios.</li>
+        <li>Lectura honesta de límites: AppArmor y <code>auditd</code> se documentan, no se maquillan.</li>
+      </ul>
+      <p class="lead">Datos reales de un laboratorio propio. Es formación, no experiencia laboral remunerada.</p>
+    </section>
+  </div>
+</body>
+</html>

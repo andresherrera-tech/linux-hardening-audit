@@ -1,0 +1,181 @@
+# Hardening y auditoría de un servidor Linux
+
+Proyecto de portafolio para un perfil SOC L1. Audita un Ubuntu 24.04 con un
+script de **solo lectura** (`audit.sh`, 38 controles) y corrige un subconjunto
+**reversible** con backup y rollback (`hardening.sh`). El escenario se practica
+sobre un **laboratorio descartable** con usuarios, archivos y un servicio HTTP
+de juguete.
+
+La página del proyecto se abre con doble clic en `index.html`; no necesita
+servidor, dependencias ni internet.
+
+## Idea
+
+Un servidor sin revisar no se sabe si está bien: se supone. Este proyecto
+reemplaza la suposición por una foto medible. `audit.sh` lee el estado real del
+sistema, lo compara con una política y reporta `PASS`, `FAIL`, `WARN` o `SKIP`
+con severidad. `hardening.sh` corrige solo lo que es seguro y reversible, y
+siempre deja un backup.
+
+Un control que no se pudo evaluar se reporta como `SKIP`, nunca como `PASS`.
+El cumplimiento se calcula sobre `PASS + FAIL`, así que los `SKIP` no inflan el
+número.
+
+## Laboratorio descartable
+
+El brief pide usuarios y servicios de juguete, no una máquina real. `lab/` crea
+y retira ese escenario:
+
+| Elemento | Para qué |
+|---|---|
+| `toy-ana` | Cuenta común, sin sudo, home `755` (falla deliberada). |
+| `toy-svc` | Cuenta de servicio sin login. |
+| `0.0.0.0:8080` | HTTP de juguete expuesto a propósito. |
+| `/etc/toy-lab/open.conf` | Archivo `666` para disparar `FS-04`. |
+| `/srv/toy-app/secret.txt` | Archivo `666` para practicar permisos. |
+| `127.0.0.1:2222` | SSH local, nunca expuesto a la red. |
+
+```bash
+sudo bash lab/setup-lab.sh        # crea usuarios, archivos y servicio
+sudo bash lab/hardening-lab.sh    # SSH, ufw, auditd y permisos
+sudo bash lab/inventory.sh        # ss, id, systemctl, journalctl
+sudo bash lab/teardown-lab.sh     # retira todo
+sudo bash lab/teardown-lab.sh --revert  # deshace el hardening
+```
+
+## Resultado real
+
+Medido en Ubuntu 24.04.5 sobre WSL2 (kernel `6.18.58.1-microsoft-standard-WSL2`),
+con el laboratorio completo:
+
+```text
+antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 62%
+después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
+```
+
+Once controles pasaron a `PASS`:
+
+| Control | Antes | Después | Cambio |
+|---|---|---|---|
+| `ACC-03` | WARN | PASS | `PermitRootLogin no` |
+| `ACC-04` | FAIL | PASS | `PasswordAuthentication no` |
+| `ACC-06` | FAIL | PASS | `MaxAuthTries 3` |
+| `ACC-09` | FAIL | PASS | `UMASK=027 PASS_MAX_DAYS=90 INACTIVE=30` |
+| `NET-01` | FAIL | PASS | `ufw` activo |
+| `NET-02` | WARN | PASS | sin puertos en `0.0.0.0` |
+| `NET-04` | FAIL | PASS | `accept_redirects all=0 default=0` |
+| `NET-05` | FAIL | PASS | `accept_source_route all=0 default=0` |
+| `FS-04` | FAIL | PASS | sin archivos world-writable en `/etc` |
+| `FS-05` | WARN | PASS | homes sin permisos para otros |
+| `KRN-02` | FAIL | PASS | `dmesg_restrict=1` |
+
+Evidencia cruda en `docs/samples/antes.txt` y `docs/samples/despues.txt`; el
+inventario del sistema, en `inventario-antes.txt` e `inventario-despues.txt`.
+
+## Los 38 controles
+
+| Grupo | Qué cubre | Controles |
+|---|---|---|
+| `SYS` | Versión, parches, actualizaciones automáticas, NTP, AppArmor | 5 |
+| `ACC` | UID 0, cuentas sin contraseña, SSH, PAM, `login.defs`, sudo | 10 |
+| `NET` | Firewall, puertos, forwarding, ICMP, `rp_filter`, servicios inseguros | 8 |
+| `FS` | Permisos de `/etc/shadow`, `passwd`, `/tmp`, homes, SUID/SGID | 6 |
+| `KRN` | ASLR, `dmesg`, punteros del kernel, `ptrace`, core dumps | 5 |
+| `LOG` | journald, auditd, rsyslog, logrotate | 4 |
+
+Catálogo completo, con valor esperado y estado: `docs/hardening-checklist.md`.
+
+## Uso
+
+```bash
+# auditoría (solo lectura; con sudo evalúa ACC-02 y NET-01)
+sudo ./audit.sh
+
+# guardar evidencia
+sudo ./audit.sh | tee docs/samples/despues.txt
+
+# hardening: por defecto solo muestra el plan
+sudo ./hardening.sh
+sudo ./hardening.sh --apply
+sudo ./hardening.sh --rollback
+```
+
+`hardening.sh` solo toca `/etc/sysctl.d/99-hardening.conf` y
+`/etc/login.defs`. No edita PAM, no instala paquetes y no enciende firewall:
+eso queda en `lab/hardening-lab.sh` o como paso manual, para no arriesgar un
+bloqueo de `sudo`.
+
+## Qué queda pendiente (y por qué)
+
+| ID | Severidad | Pendiente | Motivo |
+|---|---|---|---|
+| `SYS-02` | ALTA | 35 paquetes actualizables | Requiere `apt upgrade`; se documenta, no se automatiza |
+| `SYS-05` | MEDIA | AppArmor deshabilitado | Límite de WSL2: el kernel no expone el LSM |
+| `ACC-07` | MEDIA | `pam_faillock` | Edición de PAM; riesgo de bloquear el acceso |
+| `ACC-08` | MEDIA | `pam_pwquality` | Requiere paquete y edición de PAM |
+| `LOG-02` | ALTA | `auditd` inactivo | El kernel de WSL niega el netlink de auditoría |
+
+Los cinco son fallos honestos del entorno, no del script. `LOG-02` sí se
+instaló: queda `FAIL` porque el servicio no puede arrancar en WSL.
+
+## Decisión de diseño: backups fuera de `/mnt/c`
+
+`/mnt/c` es DrvFs y no preserva permisos POSIX. Un rollback hecho desde ahí dejó
+`/etc/login.defs` en `777` y disparó `FS-04`. Por eso los backups van a
+`/var/backups/linux-hardening-audit`, en el filesystem Linux, y `apply_kv()`
+conserva modo y dueño del archivo original.
+
+## Estructura
+
+```text
+linux-hardening-audit/
+├── index.html
+├── README.md
+├── entrevista.md
+├── audit.sh
+├── hardening.sh
+├── docs/
+│   ├── guia-proyecto-04.pdf
+│   ├── bitacora-comandos.pdf
+│   ├── hardening-checklist.md
+│   ├── evidence.md
+│   ├── tradeoffs.md
+│   ├── cierre.md
+│   └── samples/
+│       ├── antes.txt
+│       ├── despues.txt
+│       ├── inventario-antes.txt
+│       ├── inventario-despues.txt
+│       ├── ronda1-antes.txt
+│       └── ronda1-despues.txt
+├── lab/
+│   ├── README.md
+│   ├── setup-lab.sh
+│   ├── hardening-lab.sh
+│   ├── teardown-lab.sh
+│   └── inventory.sh
+└── tests/
+    └── smoke.sh
+```
+
+## Cómo se valida
+
+```bash
+bash tests/smoke.sh
+```
+
+Corre `bash -n`, `shellcheck`, ejecuta la auditoría y verifica que imprima los
+38 controles. El dry-run de `hardening.sh` no cambia nada.
+
+## Honestidad
+
+Es un ejercicio de laboratorio, no experiencia laboral remunerada. Los datos
+salen de un Ubuntu real en WSL2; AppArmor y `auditd` se documentan como límites
+del entorno, no como algo "arreglado". No hay métricas de negocio ni datos de
+clientes, y las salidas publicadas tienen hostname y usuario redactados.
+
+## Fundamento público
+
+Criterios alineados con CIS Benchmarks para Ubuntu Linux y NIST SP 800-123
+(Guide to General Server Security). Las referencias son de dominio público; no
+se copiaron controles de forma literal ni se atribuye cumplimiento formal.
