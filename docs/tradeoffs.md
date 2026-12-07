@@ -135,6 +135,30 @@ y la salida normal sigue siendo compacta.
 imprime `sin descripcion` en vez de fallar. El smoke test cuenta las 38
 explicaciones para que el olvido se note.
 
+## 12. Rollback de sysctl en runtime
+
+**Decisión:** al aplicar, guardar los valores actuales en `SYSCTL_RUNTIME` y
+reaplicarlos con `sysctl -w` durante el rollback.
+
+**A favor:** borrar el drop-in no revertía nada: el kernel mantiene el valor
+hasta reiniciar. Sin esto, el rollback decía "completo" y el sistema seguía
+endurecido.
+
+**En contra:** el backup suma un archivo y el rollback toca el kernel en vivo.
+Si un valor no se puede escribir, avisa y queda a mano.
+
+## 13. `ufw` no se enciende si SSH está expuesto
+
+**Decisión:** `lab/hardening-lab.sh` verifica si SSH escucha fuera de loopback y,
+si es así, no activa `ufw`; imprime el comando para permitir el puerto primero.
+
+**A favor:** activar un firewall con `deny incoming` sin permitir SSH es la
+forma más común de perder acceso a un servidor.
+
+**En contra:** en un servidor real el operador tiene que completar el paso a
+mano. El script prefiere dejar el firewall apagado y avisar antes que cortar el
+acceso.
+
 ## Qué cambiaría en producción
 
 - Línea base aprobada por el equipo, no una política genérica.

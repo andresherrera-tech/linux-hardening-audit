@@ -11,7 +11,7 @@
 # ============================================================
 set -uo pipefail
 
-VERSION="0.1.2"
+VERSION="0.1.3"
 # Los backups van al filesystem Linux: /mnt/c (DrvFs) no preserva permisos
 # y un rollback podria restaurar /etc/login.defs como 777.
 BACKUP_ROOT="${HARDENING_BACKUP_DIR:-/var/backups/linux-hardening-audit}"
@@ -91,6 +91,22 @@ if [[ "$MODE" == "rollback" ]]; then
     done < "$absent"
   fi
   sysctl --system >/dev/null 2>&1 || warn "no se pudo recargar sysctl"
+  # Borrar el drop-in no revierte los valores en runtime: se guardan al aplicar
+  # y se reaplican aca, despues de recargar el resto de la configuracion.
+  runtime="$latest/SYSCTL_RUNTIME"
+  if [[ -f "$runtime" ]]; then
+    while IFS= read -r line; do
+      [[ -n "$line" ]] || continue
+      key="${line%%=*}"; val="${line#*=}"
+      if sysctl -w "$key=$val" >/dev/null 2>&1; then
+        ok "sysctl restaurado: $key=$val"
+      else
+        warn "no se pudo restaurar $key=$val (revisar a mano)"
+      fi
+    done < "$runtime"
+  else
+    warn "backup sin SYSCTL_RUNTIME: los sysctl aplicados siguen activos hasta reiniciar"
+  fi
   if [[ "$restored" -eq 0 ]]; then
     warn "el backup no tenia archivos para restaurar"
   else
@@ -170,6 +186,12 @@ if [[ "$MODE" == "apply" ]]; then
 
   if [[ "$sysctl_dirty" -eq 1 ]]; then
     backup_once "$SYSCTL_FILE"
+    # Guardar los valores de runtime: si el archivo no existia, borrarlo en el
+    # rollback no alcanza para volver al estado anterior.
+    for item in "${SYSCTL_ITEMS[@]}"; do
+      key="${item%%=*}"
+      printf '%s=%s\n' "$key" "$(sysctl -n "$key" 2>/dev/null)"
+    done > "$BACKUP_DIR/SYSCTL_RUNTIME" || die "no se pudo guardar SYSCTL_RUNTIME"
     {
       printf '# Proyecto 04 - hardening base (generado por hardening.sh)\n'
       for item in "${SYSCTL_ITEMS[@]}"; do

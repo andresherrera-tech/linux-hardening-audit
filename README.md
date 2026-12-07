@@ -33,6 +33,9 @@ crea y retira ese escenario:
 | `/srv/toy-app/secret.txt` | Archivo `666` para practicar permisos. |
 | `127.0.0.1:2222` | SSH local, nunca expuesto a la red. |
 
+Corre en una distro WSL2 descartable; cuando termina, se retira con
+`wsl --unregister Ubuntu-24.04`.
+
 ```bash
 sudo bash lab/setup-lab.sh        # crea usuarios, archivos y servicio
 sudo bash lab/hardening-lab.sh    # SSH, ufw, auditd y permisos
@@ -117,6 +120,11 @@ sudo ./hardening.sh --rollback
 `/etc/login.defs`. No edita PAM, no instala paquetes y no enciende firewall:
 eso queda en `lab/hardening-lab.sh` o como paso manual, para no arriesgar un
 bloqueo de `sudo`.
+
+Dos salvaguardas más: `--rollback` repone también los valores de `sysctl` que el
+script cambió, guardados en `SYSCTL_RUNTIME` dentro del backup; y
+`lab/hardening-lab.sh` no enciende `ufw` si SSH escucha fuera de loopback, para
+no cortar el acceso remoto.
 
 Las capturas publicadas se redactaron antes de commitear: el hostname real se
 reemplazó por `lab-host` y no aparece ningún nombre de usuario personal. Por eso

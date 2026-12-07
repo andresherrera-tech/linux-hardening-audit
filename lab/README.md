@@ -147,7 +147,9 @@ sudo bash lab/hardening-lab.sh
 ```
 
 Deja su propio backup en
-`/var/backups/linux-hardening-audit/lab-<fecha-hora>/`.
+`/var/backups/linux-hardening-audit/lab-<fecha-hora>/`. Si SSH escuchara fuera
+de loopback, no activa `ufw` y avisa: activar `deny incoming` sin permitir SSH
+corta el acceso remoto.
 
 ## 8. Foto "después"
 

@@ -91,7 +91,15 @@ if command -v ufw >/dev/null 2>&1; then
   ufw default allow outgoing >/dev/null 2>&1 || true
   ufw allow in on lo >/dev/null 2>&1 || true
   ufw logging on >/dev/null 2>&1 || true
-  if ufw --force enable >/dev/null 2>&1; then
+  # ufw enable sin permitir SSH corta el acceso remoto. El laboratorio escucha
+  # en loopback, pero en un servidor real hay que permitir el puerto primero.
+  ssh_exposed=$(ss -tlnH 2>/dev/null \
+    | awk '$4 ~ /:22$/ || $4 ~ /:2222$/ {print $4}' \
+    | grep -vE '^(127\.|\[::1\])' | head -1)
+  if [[ -n "$ssh_exposed" ]]; then
+    warn "SSH escucha en $ssh_exposed (no loopback): no se activa ufw para no cortar el acceso"
+    warn "permitir SSH y activar a mano: sudo ufw allow 22/tcp && sudo ufw enable"
+  elif ufw --force enable >/dev/null 2>&1; then
     ok "ufw activo (deny incoming, allow outgoing)"
   else
     warn "ufw no pudo activarse (revisar: ufw status verbose)"

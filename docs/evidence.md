@@ -15,7 +15,7 @@ salidas crudas están en `docs/samples/antes.txt`, `docs/samples/despues.txt` y
 | Virtualización | WSL2 sobre Windows, con systemd |
 | Usuario | `root` (la auditoría se ejecuta con `sudo`) |
 | `audit.sh` | 1.6.0 · 38 controles |
-| `hardening.sh` | 0.1.2 |
+| `hardening.sh` | 0.1.3 |
 | Herramientas | `shellcheck 0.9.0`, `jq 1.7`, `bash 5.2.21` |
 
 ## Cómo se capturó
@@ -44,7 +44,8 @@ sed -i 's/<hostname-real>/lab-host/g' /tmp/antes.txt /tmp/despues.txt \
 ```
 
 `hardening.sh --apply` deja un backup en
-`/var/backups/linux-hardening-audit/<fecha-hora>/` con `MANIFEST` y `ABSENT`.
+`/var/backups/linux-hardening-audit/<fecha-hora>/` con `MANIFEST`, `ABSENT` y
+`SYSCTL_RUNTIME` (valores previos de `sysctl`, para reponerlos en el rollback).
 `lab/hardening-lab.sh` deja el suyo en
 `/var/backups/linux-hardening-audit/lab-<fecha-hora>/`. Rollback con
 `sudo ./hardening.sh --rollback`.
