@@ -13,7 +13,7 @@ los inventarios `inventario-antes.txt` / `inventario-despues.txt`.
 | Host | `lab-host` (redactado) |
 | Virtualización | WSL2 sobre Windows, con systemd |
 | Usuario | `labuser` (sudo, redactado) |
-| `audit.sh` | 1.5.1 · 38 controles |
+| `audit.sh` | 1.5.1 en las muestras · 1.6.0 para la métrica y `--explain` · 38 controles |
 | `hardening.sh` | 0.1.1 |
 | Herramientas | `shellcheck 0.9.0`, `jq 1.7`, `bash 5.2.21` |
 
@@ -46,9 +46,13 @@ sudo bash lab/inventory.sh > docs/samples/inventario-despues.txt
 ## Resumen
 
 ```text
-antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 62%
+antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%
 después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
+
+Las cifras usan la métrica de 1.6.0 (`PASS + FAIL + WARN`). Las muestras de
+`docs/samples/` se capturaron con 1.5.1; su resumen dice 62% porque no contaba
+los `WARN`.
 
 ## Controles que cambiaron (11)
 

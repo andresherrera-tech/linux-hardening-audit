@@ -54,6 +54,15 @@ else
   say "FAIL linea de resumen"; fail=1
 fi
 
+say "== explain =="
+out_x=$(bash audit.sh --explain 2>/dev/null)
+n_x=$(grep -c 'Riesgo:' <<<"$out_x" || true)
+if [[ "${n_x:-0}" -eq 38 ]]; then
+  say "OK   38 explicaciones de riesgo"
+else
+  say "FAIL se esperaban 38 explicaciones, hay ${n_x:-0}"; fail=1
+fi
+
 say "== hardening dry-run =="
 plan=$(bash hardening.sh 2>&1)
 if grep -q 'modo: dryrun' <<<"$plan"; then

@@ -1,4 +1,4 @@
-# Catálogo de controles — `audit.sh` 1.5.1
+# Catálogo de controles — `audit.sh` 1.6.0
 
 38 controles en seis grupos. Cada fila indica qué se evalúa, el valor esperado
 y el resultado real en este laboratorio (Ubuntu 24.04.5 / WSL2, con el
@@ -42,7 +42,7 @@ evaluado (nunca cuenta como `PASS`).
 
 | ID | Sev | Qué evalúa | Esperado | Antes | Después |
 |---|---|---|---|---|---|
-| NET-01 | ALTA | Firewall activo (`ufw`/`nftables`/`iptables`) | activo | FAIL | **PASS** |
+| NET-01 | ALTA | Firewall activo con política de bloqueo (`ufw`/`nftables`/`iptables`) | activo y `deny`/`drop` | FAIL | **PASS** |
 | NET-02 | MEDIA | Puertos TCP/UDP escuchando en todas las interfaces | ninguno | WARN (`0.0.0.0:8080`) | **PASS** |
 | NET-03 | MEDIA | `net.ipv4.ip_forward` | `0` | PASS | PASS |
 | NET-04 | MEDIA | `accept_redirects` (`all` y `default`) | `0` | FAIL | **PASS** |
@@ -60,7 +60,7 @@ evaluado (nunca cuenta como `PASS`).
 | FS-03 | MEDIA | Sticky bit en `/tmp` | `1777` | PASS | PASS |
 | FS-04 | MEDIA | Archivos world-writable en `/etc` | ninguno | FAIL (`/etc/toy-lab/open.conf`) | **PASS** |
 | FS-05 | MEDIA | Homes accesibles por otros usuarios | ninguno | WARN (`toy-ana=755`) | **PASS** |
-| FS-06 | BAJA | Binarios SUID/SGID fuera de la línea base | ninguno | PASS | PASS |
+| FS-06 | BAJA | SUID/SGID fuera de la línea base, de otro dueño o sin paquete que los justifique | ninguno | PASS | PASS |
 
 ## KRN — Kernel (5)
 
@@ -90,11 +90,16 @@ evaluado (nunca cuenta como `PASS`).
 ## Resumen
 
 ```text
-antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 62%
+antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%
 después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
 
-El cumplimiento se calcula solo sobre `PASS + FAIL`.
+El cumplimiento se calcula sobre `PASS + FAIL + WARN`. Los `SKIP` no cuentan.
+Las muestras se capturaron con 1.5.1, que no contaba los `WARN`: por eso su
+resumen dice 62%.
+
+Con `--explain`, el script agrega dos líneas por control: el riesgo que cubre y
+el comando o cambio que lo corrige.
 
 ## Qué corrige cada script
 

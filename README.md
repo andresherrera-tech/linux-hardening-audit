@@ -15,8 +15,9 @@ con severidad. `hardening.sh` corrige solo lo que es seguro y reversible, y
 siempre deja un backup.
 
 Un control que no se pudo evaluar se reporta como `SKIP`, nunca como `PASS`.
-El cumplimiento se calcula sobre `PASS + FAIL`, así que los `SKIP` no inflan el
-número.
+El cumplimiento se calcula sobre `PASS + FAIL + WARN`: los `SKIP` no inflan el
+número y un `WARN` no cuenta como cumplido. Con `--explain`, cada control suma
+dos líneas: el riesgo que cubre y cómo se arregla.
 
 ## Laboratorio descartable
 
@@ -46,9 +47,12 @@ Medido en Ubuntu 24.04.5 sobre WSL2 (kernel `6.18.58.1-microsoft-standard-WSL2`)
 con el laboratorio completo:
 
 ```text
-antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 62%
+antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%
 después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
+
+El 57% aplica la métrica de 1.6.0. Las muestras crudas se capturaron con
+1.5.1, que no contaba los `WARN`, y por eso su resumen dice 62%.
 
 Once controles pasaron a `PASS`:
 
@@ -87,6 +91,9 @@ Catálogo completo, con valor esperado y estado: `docs/hardening-checklist.md`.
 ```bash
 # auditoría (solo lectura. Con sudo evalúa ACC-02 y NET-01)
 sudo ./audit.sh
+
+# con el riesgo y el arreglo de cada control
+sudo ./audit.sh --explain
 
 # guardar evidencia
 sudo ./audit.sh | tee docs/samples/despues.txt
@@ -155,6 +162,7 @@ bash tests/smoke.sh
 ```
 
 Corre `bash -n`, `shellcheck`, ejecuta la auditoría y verifica que imprima los
-38 controles. El dry-run de `hardening.sh` no cambia nada.
+38 controles y las 38 explicaciones de `--explain`. El dry-run de
+`hardening.sh` no cambia nada.
 
 

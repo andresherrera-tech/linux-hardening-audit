@@ -39,10 +39,11 @@ dejó `/etc/login.defs` en `777` y disparó `FS-04`.
 
 ## 4. `SKIP` no cuenta como `PASS`
 
-**Decisión:** el porcentaje se calcula sobre `PASS + FAIL`.
+**Decisión:** el porcentaje se calcula sobre `PASS + FAIL + WARN`.
 
-**A favor:** el número no se infla cuando falta una herramienta o un permiso.
-Obliga a distinguir "no cumple" de "no se pudo medir".
+**A favor:** el número no se infla cuando falta una herramienta o un permiso, y
+un `WARN` tampoco suma como cumplido. Obliga a distinguir "no cumple", "revisar"
+y "no se pudo medir".
 
 **En contra:** dos laboratorios con distinta cobertura pueden mostrar el mismo
 porcentaje. Por eso el resumen muestra siempre los cuatro contadores y no solo
@@ -94,13 +95,16 @@ solo importa la interfaz actual. Se prefiere el falso `FAIL` al falso `PASS`.
 
 ## 9. Línea base de SUID con triaje
 
-**Decisión:** comparar contra una lista conocida y revisar solo lo nuevo.
+**Decisión:** comparar contra una lista conocida, exigir dueño `root` y que un
+paquete instalado justifique el binario (`dpkg -S`).
 
-**A favor:** menos ruido que marcar todos los SUID como peligrosos.
+**A favor:** menos ruido que marcar todos los SUID como peligrosos, y el nombre
+del archivo no alcanza para pasar: un `passwd` falso en otra ruta se detecta.
 
 **En contra:** la lista puede quedar vieja y aceptar un binario que ya no
 debería estar. En producción habría que versionarla y revisarla con cada
-actualización del sistema.
+actualización del sistema. Además, un binario legítimo instalado a mano sin
+paquete se marca `WARN` hasta que se justifique.
 
 ## 10. Laboratorio descartable, no la máquina principal
 
@@ -113,6 +117,19 @@ logs publicados no salen de la máquina principal.
 **En contra:** el laboratorio hay que montarlo antes de cada captura y el
 `teardown` tiene que ser confiable. Por eso los scripts son idempotentes y
 tienen `--revert` para deshacer el hardening.
+
+## 11. `--explain` como tabla de textos, no dentro de cada chequeo
+
+**Decisión:** cada control tiene su riesgo y su arreglo en dos arreglos
+asociativos, y se imprimen después del resultado solo si se pide `--explain`.
+
+**A favor:** los chequeos no cambian: siguen devolviendo `PASS`/`FAIL`/`WARN`/
+`SKIP` y una línea de detalle. El texto se revisa y se corrige en un solo lugar,
+y la salida normal sigue siendo compacta.
+
+**En contra:** un control nuevo exige recordar la entrada de texto; si falta, se
+imprime `sin descripcion` en vez de fallar. El smoke test cuenta las 38
+explicaciones para que el olvido se note.
 
 ## Qué cambiaría en producción
 

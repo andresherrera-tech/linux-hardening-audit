@@ -2,11 +2,13 @@
 # ============================================================
 # audit.sh - Auditoria de hardening Linux (solo lectura)
 # Proyecto 04 - Portafolio SOC L1 - Andres Herrera
-# Uso: ./audit.sh
+# Uso: ./audit.sh [--explain]
+#   --explain  agrega dos lineas por control: riesgo y como se arregla
 # ============================================================
 set -uo pipefail
 
-VERSION="1.5.1"
+VERSION="1.6.0"
+EXPLAIN=0
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   C_OK=$'\e[32m'; C_BAD=$'\e[31m'; C_WARN=$'\e[33m'; C_DIM=$'\e[90m'; C_OFF=$'\e[0m'
@@ -26,6 +28,85 @@ warn() { STATUS="WARN"; DETAIL="$*"; }
 skip() { STATUS="SKIP"; DETAIL="$*"; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Texto de --explain: riesgo que cubre cada control y como se corrige.
+declare -A E_RIESGO E_ARREGLO
+E_RIESGO[SYS-01]="un SO sin soporte deja de recibir parches de seguridad"
+E_ARREGLO[SYS-01]="usar una LTS soportada y planear la migracion"
+E_RIESGO[SYS-02]="paquetes sin actualizar acumulan vulnerabilidades conocidas"
+E_ARREGLO[SYS-02]="sudo apt update && sudo apt upgrade"
+E_RIESGO[SYS-03]="los parches de seguridad no se instalan solos"
+E_ARREGLO[SYS-03]="instalar unattended-upgrades y habilitarlo"
+E_RIESGO[SYS-04]="un reloj desviado rompe logs, TLS y tickets de autenticacion"
+E_ARREGLO[SYS-04]="habilitar systemd-timesyncd o chrony"
+E_RIESGO[SYS-05]="sin AppArmor un proceso comprometido no queda confinado"
+E_ARREGLO[SYS-05]="instalar apparmor, habilitar el LSM y cargar perfiles"
+E_RIESGO[ACC-01]="cualquier otra cuenta con UID 0 es root encubierto"
+E_ARREGLO[ACC-01]="dejar solo root con UID 0 y revisar /etc/passwd"
+E_RIESGO[ACC-02]="una cuenta sin contrasena entra sin autenticarse"
+E_ARREGLO[ACC-02]="sudo passwd -l <cuenta> para bloquearla"
+E_RIESGO[ACC-03]="habilitar root por SSH amplifica la fuerza bruta"
+E_ARREGLO[ACC-03]="PermitRootLogin no en sshd_config"
+E_RIESGO[ACC-04]="la contrasena por SSH es blanco de diccionario"
+E_ARREGLO[ACC-04]="PasswordAuthentication no y autenticacion por clave"
+E_RIESGO[ACC-05]="una contrasena vacia permite login directo"
+E_ARREGLO[ACC-05]="PermitEmptyPasswords no"
+E_RIESGO[ACC-06]="muchos intentos por conexion facilitan adivinar claves"
+E_ARREGLO[ACC-06]="MaxAuthTries 4 o menos"
+E_RIESGO[ACC-07]="sin bloqueo se pueden probar credenciales sin limite"
+E_ARREGLO[ACC-07]="instalar libpam-modules y configurar pam_faillock deny=5"
+E_RIESGO[ACC-08]="contrasenas debiles caen por ataque de diccionario"
+E_ARREGLO[ACC-08]="pam_pwquality con minlen=12 y complejidad"
+E_RIESGO[ACC-09]="un umask amplio y claves sin caducidad dejan cuentas debiles"
+E_ARREGLO[ACC-09]="UMASK 027, PASS_MAX_DAYS 90 e INACTIVE 30 en login.defs"
+E_RIESGO[ACC-10]="muchos sudoers o NOPASSWD amplian el impacto de un robo"
+E_ARREGLO[ACC-10]="reducir el grupo sudo y exigir contrasena"
+E_RIESGO[NET-01]="sin firewall cualquier puerto queda expuesto"
+E_ARREGLO[NET-01]="ufw default deny incoming y ufw enable"
+E_RIESGO[NET-02]="servicios escuchando en todas las interfaces"
+E_ARREGLO[NET-02]="bindear a 127.0.0.1 o cerrar el puerto"
+E_RIESGO[NET-03]="el forwarding convierte el host en router de un atacante"
+E_ARREGLO[NET-03]="net.ipv4.ip_forward=0"
+E_RIESGO[NET-04]="los redirects ICMP permiten manipular rutas"
+E_ARREGLO[NET-04]="accept_redirects=0 en all y default"
+E_RIESGO[NET-05]="el source routing permite saltar el camino previsto"
+E_ARREGLO[NET-05]="accept_source_route=0 en all y default"
+E_RIESGO[NET-06]="sin rp_filter se acepta trafico con origen falsificado"
+E_ARREGLO[NET-06]="rp_filter=1 en all y default"
+E_RIESGO[NET-07]="sin syncookies un SYN flood agota la tabla de conexiones"
+E_ARREGLO[NET-07]="net.ipv4.tcp_syncookies=1"
+E_RIESGO[NET-08]="telnet, rsh y ftp viajan sin cifrar"
+E_ARREGLO[NET-08]="desinstalarlos y usar ssh o sftp"
+E_RIESGO[FS-01]="un shadow legible expone los hashes de contrasena"
+E_ARREGLO[FS-01]="chmod 640 root:shadow /etc/shadow"
+E_RIESGO[FS-02]="passwd o group escribibles permiten escalar privilegios"
+E_ARREGLO[FS-02]="chmod 644 /etc/passwd /etc/group y 640 /etc/gshadow"
+E_RIESGO[FS-03]="un /tmp sin sticky bit permite borrar archivos ajenos"
+E_ARREGLO[FS-03]="chmod 1777 /tmp"
+E_RIESGO[FS-04]="un archivo world-writable en /etc se puede alterar"
+E_ARREGLO[FS-04]="chmod o-w y revisar el dueno del archivo"
+E_RIESGO[FS-05]="un home abierto deja leer datos de otro usuario"
+E_ARREGLO[FS-05]="chmod 750 en cada home y revisar grupos"
+E_RIESGO[FS-06]="un SUID fuera de la linea base es una puerta a root"
+E_ARREGLO[FS-06]="revisar con dpkg -S y quitar el bit con chmod u-s"
+E_RIESGO[KRN-01]="sin ASLR es mas facil explotar errores de memoria"
+E_ARREGLO[KRN-01]="kernel.randomize_va_space=2"
+E_RIESGO[KRN-02]="dmesg filtra direcciones y datos del kernel"
+E_ARREGLO[KRN-02]="kernel.dmesg_restrict=1"
+E_RIESGO[KRN-03]="los punteros del kernel facilitan un exploit"
+E_ARREGLO[KRN-03]="kernel.kptr_restrict=1"
+E_RIESGO[KRN-04]="ptrace libre permite inyectar en otros procesos"
+E_ARREGLO[KRN-04]="kernel.yama.ptrace_scope=1"
+E_RIESGO[KRN-05]="un core dump de un SUID puede filtrar secretos"
+E_ARREGLO[KRN-05]="fs.suid_dumpable=0"
+E_RIESGO[LOG-01]="un journal volatil pierde evidencia al reiniciar"
+E_ARREGLO[LOG-01]="Storage=persistent y crear /var/log/journal"
+E_RIESGO[LOG-02]="sin auditd no hay traza de syscalls ni de cambios"
+E_ARREGLO[LOG-02]="instalar auditd y habilitarlo (requiere kernel con audit)"
+E_RIESGO[LOG-03]="sin syslog clasico se pierden logs de servicios"
+E_ARREGLO[LOG-03]="instalar rsyslog y habilitarlo"
+E_RIESGO[LOG-04]="logs sin rotacion llenan el disco"
+E_ARREGLO[LOG-04]="instalar logrotate y revisar /etc/logrotate.conf"
 
 # Lee un parametro del kernel por sysctl y, si falla, directo de /proc/sys.
 sysctl_get() {
@@ -48,6 +129,10 @@ report() {
   esac
   TOTAL=$((TOTAL + 1))
   printf '%-8s %-6s %s%-6s%s %s\n' "$id" "$sev" "$color" "$STATUS" "$C_OFF" "$DETAIL"
+  if [[ "$EXPLAIN" -eq 1 ]]; then
+    printf '         %sRiesgo: %s%s\n' "$C_DIM" "${E_RIESGO[$id]:-sin descripcion}" "$C_OFF"
+    printf '         %sArreglo: %s%s\n' "$C_DIM" "${E_ARREGLO[$id]:-sin descripcion}" "$C_OFF"
+  fi
 }
 
 # ---------------- SISTEMA ----------------
@@ -297,25 +382,37 @@ check_ACC_10() {
 
 check_NET_01() {
   if [[ "$IS_ROOT" -ne 1 ]]; then skip "requiere root para consultar el firewall"; return; fi
+  local ufw_note=""
   if have ufw; then
-    local st
-    st=$(ufw status 2>/dev/null | head -1)
-    # "Status: inactive" tambien contiene "active": comparar exacto.
-    if [[ "$st" == "Status: active" ]]; then
-      pass "ufw activo"; return
+    local st def
+    st=$(ufw status verbose 2>/dev/null | head -3)
+    # "Status: inactive" tambien contiene "active": comparar la linea exacta.
+    if grep -q '^Status: active' <<<"$st"; then
+      def=$(grep '^Default:' <<<"$st")
+      if [[ "$def" == *"deny (incoming)"* || "$def" == *"reject (incoming)"* ]]; then
+        pass "ufw activo con default incoming deny"; return
+      fi
+      ufw_note="ufw activo pero con politica por defecto permisiva"
     fi
   fi
+  # nftables e iptables solo cuentan si tienen una politica o regla de bloqueo:
+  # una tabla o cadena vacia no filtra nada.
   if have nft; then
-    local n
-    n=$(nft list ruleset 2>/dev/null | grep -cE '^[[:space:]]*(table|chain|rule)' || true)
-    if [[ "${n:-0}" -gt 0 ]]; then pass "nftables con $n lineas de reglas"; return; fi
+    if nft list ruleset 2>/dev/null | grep -qE 'policy[[:space:]]+(drop|reject)|\b(drop|reject)\b'; then
+      pass "nftables con politica de bloqueo"; return
+    fi
   fi
   if have iptables; then
-    local n
-    n=$(iptables -S 2>/dev/null | grep -vcE '^-P (INPUT|FORWARD|OUTPUT) ACCEPT$' || true)
-    if [[ "${n:-0}" -gt 0 ]]; then pass "iptables con $n reglas propias"; return; fi
+    if iptables -S 2>/dev/null \
+      | grep -qE '^-P (INPUT|FORWARD) (DROP|REJECT)$|^-A .* -j (DROP|REJECT)( |$)'; then
+      pass "iptables con reglas de bloqueo"; return
+    fi
   fi
-  fail "sin firewall activo (ufw/nftables/iptables)"
+  if [[ -n "$ufw_note" ]]; then
+    fail "$ufw_note y sin bloqueo en nftables/iptables"
+  else
+    fail "sin firewall con politica de bloqueo (ufw/nftables/iptables)"
+  fi
 }
 
 check_NET_02() {
@@ -474,15 +571,43 @@ check_FS_05() {
 
 check_FS_06() {
   local known=" at chfn chsh cron crontab dbus-daemon-launch-helper expiry fusermount fusermount3 gpasswd kmod mount newgrp passwd pkexec pppd postdrop procmail sendmail sg su sudo ssh-agent ssh-keysign systemd-coredump umount unix_chkpwd wall write Xorg chrome-sandbox snap-confine ntfs-3g apt-update utempter polkit-agent-helper-1 chage pam_extrausers_chkpwd "
-  local f name unexpected=()
+  local f name owner unexpected=() unowned=()
   while IFS= read -r f; do
     name=$(basename "$f")
-    [[ "$known" == *" $name "* ]] || unexpected+=("$f")
+    owner=$(stat -c %U "$f" 2>/dev/null)
+    # Un SUID/SGID debe ser de root y estar en la linea base por nombre.
+    if [[ "$owner" != "root" ]]; then
+      unexpected+=("$f (dueno ${owner:-?})"); continue
+    fi
+    if [[ "$known" != *" $name "* ]]; then
+      unexpected+=("$f"); continue
+    fi
+    # El nombre se puede imitar: exigir que un paquete instalado lo justifique.
+    # En sistemas con /bin -> /usr/bin, dpkg registra la ruta corta: se prueban
+    # las dos formas antes de darlo por huerfano.
+    if have dpkg && ! dpkg -S "$f" >/dev/null 2>&1; then
+      local alt=""
+      case "$f" in
+        /usr/bin/*) alt="/bin/${f#/usr/bin/}" ;;
+        /usr/sbin/*) alt="/sbin/${f#/usr/sbin/}" ;;
+        /usr/lib/*) alt="/lib/${f#/usr/lib/}" ;;
+      esac
+      if [[ -z "$alt" ]] || ! dpkg -S "$alt" >/dev/null 2>&1; then
+        unowned+=("$f")
+      fi
+    fi
   done < <(timeout 60 find / -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null)
-  if [[ ${#unexpected[@]} -eq 0 ]]; then
-    pass "sin binarios SUID/SGID fuera de la linea base"
+  if [[ ${#unexpected[@]} -eq 0 && ${#unowned[@]} -eq 0 ]]; then
+    pass "SUID/SGID de root, en la linea base y respaldados por un paquete"
   else
-    warn "${#unexpected[@]} SUID/SGID a revisar: $(printf '%s ' "${unexpected[@]:0:5}")"
+    local msg=()
+    if [[ ${#unexpected[@]} -gt 0 ]]; then
+      msg+=("${#unexpected[@]} fuera de linea base: $(printf '%s ' "${unexpected[@]:0:3}")")
+    fi
+    if [[ ${#unowned[@]} -gt 0 ]]; then
+      msg+=("${#unowned[@]} sin paquete que los justifique: $(printf '%s ' "${unowned[@]:0:3}")")
+    fi
+    warn "${msg[*]}"
   fi
 }
 
@@ -588,13 +713,15 @@ check_LOG_04() {
 }
 
 summary() {
-  local score=0
+  local den score=0
   printf '\nResumen: %d controles | PASS %d | FAIL %d | WARN %d | SKIP %d\n' \
     "$TOTAL" "$N_PASS" "$N_FAIL" "$N_WARN" "$N_SKIP"
-  if [[ $((N_PASS + N_FAIL)) -gt 0 ]]; then
-    score=$((100 * N_PASS / (N_PASS + N_FAIL)))
+  # Los WARN cuentan en el denominador: "revisar" no es cumplir.
+  den=$((N_PASS + N_FAIL + N_WARN))
+  if [[ "$den" -gt 0 ]]; then
+    score=$((100 * N_PASS / den))
   fi
-  printf 'Cumplimiento (PASS sobre PASS+FAIL): %d%%\n' "$score"
+  printf 'Cumplimiento (PASS sobre PASS+FAIL+WARN): %d%%\n' "$score"
   [[ "$N_FAIL" -eq 0 ]]
 }
 
@@ -656,5 +783,25 @@ main() {
 
   summary
 }
+
+usage() {
+  cat <<'EOF'
+Uso: ./audit.sh [--explain]
+
+  --explain   dos lineas por control: el riesgo que cubre y como se arregla
+  --version   muestra la version
+  -h, --help  muestra esta ayuda
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --explain) EXPLAIN=1 ;;
+    --version) printf '%s\n' "$VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'Opcion desconocida: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
 
 main "$@"

@@ -111,7 +111,7 @@ sudo bash lab/inventory.sh > docs/samples/inventario-antes.txt
 ```
 
 Anotar el resumen (`PASS`, `FAIL`, `WARN`, `SKIP`, cumplimiento). En este
-laboratorio: `PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 62%`.
+laboratorio: `PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%` con la métrica 1.6.0.
 
 ## 7. Remediación
 
@@ -147,7 +147,7 @@ sudo bash audit.sh | tee docs/samples/despues.txt
 sudo bash lab/inventory.sh > docs/samples/inventario-despues.txt
 ```
 
-Comparar con `antes.txt`. En este laboratorio: `62%` → `86%`, con once
+Comparar con `antes.txt`. En este laboratorio: `57%` → `86%`, con once
 controles corregidos y el puerto `8080` cerrado.
 
 ## 9. Probar el rollback
