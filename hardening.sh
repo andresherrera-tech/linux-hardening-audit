@@ -11,7 +11,7 @@
 # ============================================================
 set -uo pipefail
 
-VERSION="0.1.1"
+VERSION="0.1.2"
 # Los backups van al filesystem Linux: /mnt/c (DrvFs) no preserva permisos
 # y un rollback podria restaurar /etc/login.defs como 777.
 BACKUP_ROOT="${HARDENING_BACKUP_DIR:-/var/backups/linux-hardening-audit}"
@@ -67,25 +67,35 @@ LOGIN_ITEMS=(
 
 # ---------------- rollback ----------------
 if [[ "$MODE" == "rollback" ]]; then
-  latest=$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
-  [[ -n "$latest" ]] || die "no hay backups en $BACKUP_ROOT"
+  # Solo los backups de hardening.sh sirven: los del laboratorio (lab-*) no
+  # tienen MANIFEST. Elegir el ultimo que si lo tenga.
+  latest=""
+  while IFS= read -r d; do
+    [[ -f "$d/MANIFEST" || -f "$d/ABSENT" ]] && latest="$d"
+  done < <(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort)
+  [[ -n "$latest" ]] || die "no hay backups de hardening.sh en $BACKUP_ROOT"
   ok "Restaurando desde: $latest"
   manifest="$latest/MANIFEST"
   absent="$latest/ABSENT"
+  restored=0
   if [[ -f "$manifest" ]]; then
     while IFS=$'\t' read -r src dest; do
       [[ -n "$src" && -f "$dest" ]] || continue
-      cp -a "$dest" "$src" && ok "restaurado: $src"
+      cp -a "$dest" "$src" && restored=$((restored + 1)) && ok "restaurado: $src"
     done < "$manifest"
   fi
   if [[ -f "$absent" ]]; then
     while IFS= read -r src; do
       [[ -n "$src" ]] || continue
-      rm -f "$src" && ok "eliminado (no existia antes): $src"
+      rm -f "$src" && restored=$((restored + 1)) && ok "eliminado (no existia antes): $src"
     done < "$absent"
   fi
   sysctl --system >/dev/null 2>&1 || warn "no se pudo recargar sysctl"
-  ok "Rollback completo. Revisa con: ./audit.sh"
+  if [[ "$restored" -eq 0 ]]; then
+    warn "el backup no tenia archivos para restaurar"
+  else
+    ok "Rollback completo ($restored archivos). Revisa con: ./audit.sh"
+  fi
   exit 0
 fi
 
