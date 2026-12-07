@@ -106,8 +106,8 @@ Debe aparecer `127.0.0.1:2222` y `0.0.0.0:8080`, **nunca** `0.0.0.0:22`.
 ## 6. Foto "antes"
 
 ```bash
-sudo bash audit.sh | tee ~/antes.txt
-sudo bash lab/inventory.sh > ~/inventario-antes.txt
+sudo bash audit.sh | tee docs/samples/antes.txt
+sudo bash lab/inventory.sh > docs/samples/inventario-antes.txt
 ```
 
 Anotar el resumen (`PASS`, `FAIL`, `WARN`, `SKIP`, cumplimiento). En este
@@ -143,8 +143,8 @@ Deja su propio backup en
 ## 8. Foto "después"
 
 ```bash
-sudo bash audit.sh | tee ~/despues.txt
-sudo bash lab/inventory.sh > ~/inventario-despues.txt
+sudo bash audit.sh | tee docs/samples/despues.txt
+sudo bash lab/inventory.sh > docs/samples/inventario-despues.txt
 ```
 
 Comparar con `antes.txt`. En este laboratorio: `62%` → `86%`, con once

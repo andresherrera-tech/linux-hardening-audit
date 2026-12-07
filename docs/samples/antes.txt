@@ -1,0 +1,57 @@
+audit.sh 1.5.1 - Ubuntu 24.04.5 LTS
+Host: lab-host | Kernel: 6.18.58.1-microsoft-standard-WSL2 | Usuario: root | Root: si
+
+ID       SEV    ESTADO DETALLE
+
+-- SISTEMA --
+SYS-01   MEDIA  PASS   Ubuntu 24.04.5 LTS (kernel 6.18.58.1-microsoft-standard-WSL2)
+SYS-02   ALTA   FAIL   37 paquetes actualizables (0 de seguridad)
+SYS-03   MEDIA  PASS   unattended-upgrades instalado y habilitado
+SYS-04   BAJA   PASS   reloj sincronizado por NTP
+SYS-05   MEDIA  FAIL   AppArmor presente pero deshabilitado
+
+-- ACCESOS --
+ACC-01   ALTA   PASS   unico UID 0: root
+ACC-02   ALTA   PASS   ninguna cuenta con contrasena vacia
+ACC-03   ALTA   WARN   PermitRootLogin without-password (clave permitida, password no)
+ACC-04   ALTA   FAIL   PasswordAuthentication yes
+ACC-05   ALTA   PASS   PermitEmptyPasswords no
+ACC-06   MEDIA  FAIL   MaxAuthTries 6 (esperado <= 4)
+ACC-07   MEDIA  FAIL   sin bloqueo por intentos fallidos (pam_faillock/pam_tally2)
+ACC-08   MEDIA  FAIL   sin politica de calidad de contrasenas
+ACC-09   MEDIA  FAIL   ajustar: UMASK=022 PASS_MAX_DAYS=99999 PASS_MIN_DAYS=0 INACTIVE=?
+ACC-10   MEDIA  PASS   grupo sudo con 1 integrantes
+
+-- RED --
+NET-01   ALTA   FAIL   sin firewall activo (ufw/nftables/iptables)
+NET-02   MEDIA  WARN   1 puertos expuestos: tcp/0.0.0.0:8080 
+NET-03   MEDIA  PASS   net.ipv4.ip_forward = 0
+NET-04   MEDIA  FAIL   accept_redirects all=1 default=1 (esperado 0)
+NET-05   MEDIA  FAIL   accept_source_route all=0 default=1 (esperado 0)
+NET-06   BAJA   PASS   rp_filter all=2 default=2
+NET-07   BAJA   PASS   net.ipv4.tcp_syncookies = 1
+NET-08   ALTA   PASS   sin servicios inseguros (telnet/rsh/tftp/ftp)
+
+-- ARCHIVOS --
+FS-01    ALTA   PASS   /etc/shadow 640 root:shadow
+FS-02    MEDIA  PASS   passwd 644, group 644, gshadow 640
+FS-03    MEDIA  PASS   /tmp con sticky bit (1777)
+FS-04    MEDIA  FAIL   1 archivos world-writable en /etc: /etc/toy-lab/open.conf 
+FS-05    MEDIA  WARN   homes accesibles por otros: toy-ana=755
+FS-06    BAJA   PASS   sin binarios SUID/SGID fuera de la linea base
+
+-- KERNEL --
+KRN-01   ALTA   PASS   ASLR completo (randomize_va_space=2)
+KRN-02   MEDIA  FAIL   dmesg legible por usuarios (dmesg_restrict=0, esperado 1)
+KRN-03   MEDIA  PASS   punteros del kernel ocultos (kptr_restrict=1)
+KRN-04   MEDIA  PASS   ptrace restringido (yama.ptrace_scope=1)
+KRN-05   MEDIA  PASS   core dumps de binarios SUID deshabilitados (suid_dumpable=0)
+
+-- AUDITORIA / LOG --
+LOG-01   MEDIA  PASS   journald con almacenamiento persistente
+LOG-02   ALTA   FAIL   auditd no instalado (sin auditoria del kernel)
+LOG-03   MEDIA  PASS   rsyslog instalado y activo
+LOG-04   BAJA   PASS   logrotate configurado (/etc/logrotate.conf)
+
+Resumen: 38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0
+Cumplimiento (PASS sobre PASS+FAIL): 62%

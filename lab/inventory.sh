@@ -8,7 +8,7 @@
 # Uso:
 #   sudo ./lab/inventory.sh
 #   sudo ./lab/inventory.sh | sed -e "s/$(hostname)/lab-host/g" \
-#       -e "s/$SUDO_USER/labuser/g" > inventario.txt
+#       -e "s/$SUDO_USER/labuser/g" > docs/samples/inventario.txt
 # ============================================================
 set -uo pipefail
 

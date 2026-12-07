@@ -1,0 +1,161 @@
+
+===== Entorno =====
+
+$ date -u "+%Y-%m-%dT%H:%M:%SZ"
+2026-12-05T15:23:50Z
+
+$ id
+uid=0(root) gid=0(root) groups=0(root)
+
+$ uname -a
+Linux lab-host 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+$ . /etc/os-release; echo "$PRETTY_NAME"
+Ubuntu 24.04.5 LTS
+
+===== Usuarios de juguete =====
+
+$ getent passwd toy-ana toy-svc
+toy-ana:x:1001:1001:Cuenta de juguete (sin sudo):/home/toy-ana:/bin/bash
+toy-svc:x:999:989:Servicio de juguete:/home/toy-svc:/usr/sbin/nologin
+
+$ id toy-ana; id toy-svc
+uid=1001(toy-ana) gid=1001(toy-ana) groups=1001(toy-ana)
+uid=999(toy-svc) gid=989(toy-svc) groups=989(toy-svc)
+
+$ getent group sudo
+sudo:x:27:labuser
+
+$ grep -RhsE "^[^#]*NOPASSWD" /etc/sudoers /etc/sudoers.d 2>/dev/null || echo "(sin NOPASSWD)"
+(sin NOPASSWD)
+
+===== Puertos y procesos =====
+
+$ ss -tulpn
+Netid State  Recv-Q Send-Q  Local Address:Port Peer Address:PortProcess                                   
+udp   UNCONN 0      0          127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=145,fd=16))
+udp   UNCONN 0      0       127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=145,fd=14))
+udp   UNCONN 0      0      10.255.255.254:53        0.0.0.0:*                                             
+udp   UNCONN 0      0           127.0.0.1:323       0.0.0.0:*                                             
+udp   UNCONN 0      0               [::1]:323          [::]:*                                             
+tcp   LISTEN 0      4096    127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=145,fd=15))
+tcp   LISTEN 0      4096       127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=145,fd=17))
+tcp   LISTEN 0      4096        127.0.0.1:2222      0.0.0.0:*    users:(("systemd",pid=1,fd=63))          
+tcp   LISTEN 0      1000   10.255.255.254:53        0.0.0.0:*                                             
+tcp   LISTEN 0      5             0.0.0.0:8080      0.0.0.0:*    users:(("python3",pid=790,fd=3))         
+
+$ ps -eo user,pid,ppid,cmd --sort=user | grep -E "toy|http.server" | grep -v grep || echo "(sin procesos de juguete)"
+toy-svc      790     435 python3 -m http.server 8080 --bind 0.0.0.0 --directory /srv/toy-app
+
+===== Servicios =====
+
+$ systemctl list-units --type=service --state=running --no-pager --no-legend
+  cron.service                loaded active running Regular background program processing daemon
+  dbus.service                loaded active running D-Bus System Message Bus
+  getty@tty1.service          loaded active running Getty on tty1
+  packagekit.service          loaded active running PackageKit Daemon
+  polkit.service              loaded active running Authorization Manager
+  rsyslog.service             loaded active running System Logging Service
+  systemd-journald.service    loaded active running Journal Service
+  systemd-logind.service      loaded active running User Login Management
+  systemd-resolved.service    loaded active running Network Name Resolution
+  systemd-timedated.service   loaded active running Time & Date Service
+  systemd-timesyncd.service   loaded active running Network Time Synchronization
+  systemd-udevd.service       loaded active running Rule-based Manager for Device Events and Files
+  unattended-upgrades.service loaded active running Unattended Upgrades Shutdown
+  user@0.service              loaded active running User Manager for UID 0
+  wsl-pro.service             loaded active running Bridge to Ubuntu Pro agent on Windows
+
+$ systemctl is-active ssh ufw auditd 2>/dev/null || true
+inactive
+active
+inactive
+
+===== Firewall =====
+
+$ ufw status verbose 2>/dev/null || echo "(ufw no instalado)"
+Status: inactive
+
+===== SSH efectivo =====
+
+$ sshd -T 2>/dev/null | grep -Ei "^(listenaddress|port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|permitemptypasswords|maxauthtries|x11forwarding)" || echo "(sshd no instalado)"
+port 2222
+listenaddress 127.0.0.1:2222
+maxauthtries 6
+permitrootlogin without-password
+passwordauthentication yes
+kbdinteractiveauthentication no
+x11forwarding yes
+permitemptypasswords no
+
+===== Permisos =====
+
+$ stat -c "%A %a %U:%G %n" /home/toy-ana /srv/toy-app/secret.txt /etc/toy-lab/open.conf /etc/sudoers 2>/dev/null || true
+drwxr-xr-x 755 toy-ana:toy-ana /home/toy-ana
+-rw-rw-rw- 666 toy-ana:toy-ana /srv/toy-app/secret.txt
+-rw-rw-rw- 666 root:root /etc/toy-lab/open.conf
+-r--r----- 440 root:root /etc/sudoers
+
+$ find /etc -xdev -type f -perm -0002 -print 2>/dev/null || true
+/etc/toy-lab/open.conf
+
+$ find /home -maxdepth 1 -mindepth 1 -type d -printf "%m %u:%g %p\n" 2>/dev/null || true
+755 toy-ana:toy-ana /home/toy-ana
+750 labuser:labuser /home/labuser
+
+===== Registros recientes =====
+
+$ journalctl -n 40 --no-pager 2>/dev/null || echo "(journalctl no disponible)"
+Dec 05 15:22:43 lab-host snapd[182]: overlord.go:568: Released state lock file
+Dec 05 15:22:43 lab-host snapd[182]: seclog.go:189: security logger disabled
+Dec 05 15:22:43 lab-host snapd[182]: daemon stop requested to wait for socket activation
+Dec 05 15:22:44 lab-host systemd[1]: snapd.service: Deactivated successfully.
+Dec 05 15:22:44 lab-host systemd[1]: Starting apt-news.service - Update APT News...
+Dec 05 15:22:44 lab-host systemd[1]: Starting esm-cache.service - Update the local ESM caches...
+Dec 05 15:22:45 lab-host dbus-daemon[175]: [system] Activating via systemd: service name='org.freedesktop.PackageKit' unit='packagekit.service' requested by ':1.10' (uid=0 pid=595 comm="/usr/bin/gdbus call --system --dest org.freedeskto" label="kernel")
+Dec 05 15:22:45 lab-host systemd[1]: Reached target network-online.target - Network is Online.
+Dec 05 15:22:45 lab-host systemd[1]: Starting packagekit.service - PackageKit Daemon...
+Dec 05 15:22:45 lab-host PackageKit[599]: daemon start
+Dec 05 15:22:45 lab-host dbus-daemon[175]: [system] Activating via systemd: service name='org.freedesktop.PolicyKit1' unit='polkit.service' requested by ':1.12' (uid=0 pid=599 comm="/usr/libexec/packagekitd" label="kernel")
+Dec 05 15:22:45 lab-host systemd[1]: Starting polkit.service - Authorization Manager...
+Dec 05 15:22:45 lab-host polkitd[604]: Started polkitd version 124
+Dec 05 15:22:45 lab-host polkitd[604]: Loading rules from directory /etc/polkit-1/rules.d
+Dec 05 15:22:45 lab-host polkitd[604]: Loading rules from directory /usr/share/polkit-1/rules.d
+Dec 05 15:22:45 lab-host polkitd[604]: Finished loading, compiling and executing 4 rules
+Dec 05 15:22:45 lab-host dbus-daemon[175]: [system] Successfully activated service 'org.freedesktop.PolicyKit1'
+Dec 05 15:22:45 lab-host systemd[1]: Started polkit.service - Authorization Manager.
+Dec 05 15:22:45 lab-host polkitd[604]: Acquired the name org.freedesktop.PolicyKit1 on the system bus
+Dec 05 15:22:45 lab-host dbus-daemon[175]: [system] Successfully activated service 'org.freedesktop.PackageKit'
+Dec 05 15:22:45 lab-host systemd[1]: Started packagekit.service - PackageKit Daemon.
+Dec 05 15:22:46 lab-host systemd[1]: apt-news.service: Deactivated successfully.
+Dec 05 15:22:46 lab-host systemd[1]: Finished apt-news.service - Update APT News.
+Dec 05 15:22:46 lab-host systemd[1]: esm-cache.service: Deactivated successfully.
+Dec 05 15:22:46 lab-host systemd[1]: Finished esm-cache.service - Update the local ESM caches.
+Dec 05 15:22:50 lab-host systemd[1]: Reloading requested from client PID 714 ('systemctl')...
+Dec 05 15:22:50 lab-host systemd[1]: Reloading...
+Dec 05 15:22:50 lab-host systemd[1]: Reloading finished in 209 ms.
+Dec 05 15:22:50 lab-host systemd[1]: ssh.socket: Deactivated successfully.
+Dec 05 15:22:50 lab-host systemd[1]: Closed ssh.socket - OpenBSD Secure Shell server socket.
+Dec 05 15:22:50 lab-host systemd[1]: Stopping ssh.socket - OpenBSD Secure Shell server socket...
+Dec 05 15:22:50 lab-host systemd[1]: Listening on ssh.socket - OpenBSD Secure Shell server socket.
+Dec 05 15:22:50 lab-host useradd[753]: new group: name=toy-ana, GID=1001
+Dec 05 15:22:50 lab-host useradd[753]: new user: name=toy-ana, UID=1001, GID=1001, home=/home/toy-ana, shell=/bin/bash, from=none
+Dec 05 15:22:50 lab-host useradd[762]: new group: name=toy-svc, GID=989
+Dec 05 15:22:50 lab-host useradd[762]: new user: name=toy-svc, UID=999, GID=989, home=/home/toy-svc, shell=/usr/sbin/nologin, from=none
+Dec 05 15:22:50 lab-host passwd[769]: password for 'toy-ana' changed by 'root'
+Dec 05 15:22:51 lab-host wsl-pro-service[186]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/labuser/.ubuntupro/.address": open /mnt/c/Users/labuser/.ubuntupro/.address: no such file or directory
+Dec 05 15:23:07 lab-host wsl-pro-service[186]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/labuser/.ubuntupro/.address": open /mnt/c/Users/labuser/.ubuntupro/.address: no such file or directory
+Dec 05 15:23:39 lab-host wsl-pro-service[186]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/labuser/.ubuntupro/.address": open /mnt/c/Users/labuser/.ubuntupro/.address: no such file or directory
+
+$ last -n 10 2>/dev/null || true
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:22   still running
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:21 - 15:22  (00:01)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:20 - 15:20  (00:00)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 14:28 - 15:20  (00:51)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 14:26 - 14:26  (00:00)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 03:00 - 03:00  (00:00)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:33 - 14:42  (01:09)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:27 - 13:28  (00:00)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:26 - 13:27  (00:00)
+
+wtmp begins Fri Dec  4 13:26:45 2026

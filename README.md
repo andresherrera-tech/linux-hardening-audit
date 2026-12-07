@@ -66,6 +66,9 @@ Once controles pasaron a `PASS`:
 | `FS-05` | WARN | PASS | homes sin permisos para otros |
 | `KRN-02` | FAIL | PASS | `dmesg_restrict=1` |
 
+Evidencia cruda en `docs/samples/antes.txt` y `docs/samples/despues.txt`. El
+inventario del sistema, en `docs/samples/inventario-antes.txt` y `docs/samples/inventario-despues.txt`.
+
 ## Los 38 controles
 
 | Grupo | Qué cubre | Controles |
@@ -77,6 +80,8 @@ Once controles pasaron a `PASS`:
 | `KRN` | ASLR, `dmesg`, punteros del kernel, `ptrace`, core dumps | 5 |
 | `LOG` | journald, auditd, rsyslog, logrotate | 4 |
 
+Catálogo completo, con valor esperado y estado: `docs/hardening-checklist.md`.
+
 ## Uso
 
 ```bash
@@ -84,7 +89,7 @@ Once controles pasaron a `PASS`:
 sudo ./audit.sh
 
 # guardar evidencia
-sudo ./audit.sh | tee ~/auditoria.txt
+sudo ./audit.sh | tee docs/samples/despues.txt
 
 # hardening: por defecto solo muestra el plan
 sudo ./hardening.sh
@@ -124,6 +129,15 @@ linux-hardening-audit/
 ├── README.md
 ├── audit.sh
 ├── hardening.sh
+├── docs/
+│   ├── hardening-checklist.md
+│   ├── evidence.md
+│   ├── tradeoffs.md
+│   └── samples/
+│       ├── antes.txt
+│       ├── despues.txt
+│       ├── inventario-antes.txt
+│       └── inventario-despues.txt
 ├── lab/
 │   ├── README.md
 │   ├── setup-lab.sh

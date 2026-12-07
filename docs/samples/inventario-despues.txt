@@ -1,0 +1,167 @@
+
+===== Entorno =====
+
+$ date -u "+%Y-%m-%dT%H:%M:%SZ"
+2026-12-05T15:25:26Z
+
+$ id
+uid=0(root) gid=0(root) groups=0(root)
+
+$ uname -a
+Linux lab-host 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+$ . /etc/os-release; echo "$PRETTY_NAME"
+Ubuntu 24.04.5 LTS
+
+===== Usuarios de juguete =====
+
+$ getent passwd toy-ana toy-svc
+toy-ana:x:1001:1001:Cuenta de juguete (sin sudo):/home/toy-ana:/bin/bash
+toy-svc:x:999:989:Servicio de juguete:/home/toy-svc:/usr/sbin/nologin
+
+$ id toy-ana; id toy-svc
+uid=1001(toy-ana) gid=1001(toy-ana) groups=1001(toy-ana)
+uid=999(toy-svc) gid=989(toy-svc) groups=989(toy-svc)
+
+$ getent group sudo
+sudo:x:27:labuser
+
+$ grep -RhsE "^[^#]*NOPASSWD" /etc/sudoers /etc/sudoers.d 2>/dev/null || echo "(sin NOPASSWD)"
+(sin NOPASSWD)
+
+===== Puertos y procesos =====
+
+$ ss -tulpn
+Netid State  Recv-Q Send-Q  Local Address:Port Peer Address:PortProcess                                   
+udp   UNCONN 0      0          127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=164,fd=16))
+udp   UNCONN 0      0       127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=164,fd=14))
+udp   UNCONN 0      0      10.255.255.254:53        0.0.0.0:*                                             
+udp   UNCONN 0      0           127.0.0.1:323       0.0.0.0:*                                             
+udp   UNCONN 0      0               [::1]:323          [::]:*                                             
+tcp   LISTEN 0      4096    127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=164,fd=15))
+tcp   LISTEN 0      4096       127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=164,fd=17))
+tcp   LISTEN 0      4096        127.0.0.1:2222      0.0.0.0:*    users:(("systemd",pid=1,fd=133))         
+tcp   LISTEN 0      1000   10.255.255.254:53        0.0.0.0:*                                             
+
+$ ps -eo user,pid,ppid,cmd --sort=user | grep -E "toy|http.server" | grep -v grep || echo "(sin procesos de juguete)"
+(sin procesos de juguete)
+
+===== Servicios =====
+
+$ systemctl list-units --type=service --state=running --no-pager --no-legend
+  cron.service                loaded active running Regular background program processing daemon
+  dbus.service                loaded active running D-Bus System Message Bus
+  getty@tty1.service          loaded active running Getty on tty1
+  rsyslog.service             loaded active running System Logging Service
+  systemd-journald.service    loaded active running Journal Service
+  systemd-logind.service      loaded active running User Login Management
+  systemd-resolved.service    loaded active running Network Name Resolution
+  systemd-timedated.service   loaded active running Time & Date Service
+  systemd-timesyncd.service   loaded active running Network Time Synchronization
+  systemd-udevd.service       loaded active running Rule-based Manager for Device Events and Files
+  unattended-upgrades.service loaded active running Unattended Upgrades Shutdown
+  user@0.service              loaded active running User Manager for UID 0
+  wsl-pro.service             loaded active running Bridge to Ubuntu Pro agent on Windows
+
+$ systemctl is-active ssh ufw auditd 2>/dev/null || true
+inactive
+active
+failed
+
+===== Firewall =====
+
+$ ufw status verbose 2>/dev/null || echo "(ufw no instalado)"
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+Anywhere on lo             ALLOW IN    Anywhere                  
+Anywhere (v6) on lo        ALLOW IN    Anywhere (v6)             
+
+
+===== SSH efectivo =====
+
+$ sshd -T 2>/dev/null | grep -Ei "^(listenaddress|port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|permitemptypasswords|maxauthtries|x11forwarding)" || echo "(sshd no instalado)"
+port 2222
+listenaddress 127.0.0.1:2222
+maxauthtries 3
+permitrootlogin no
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+permitemptypasswords no
+
+===== Permisos =====
+
+$ stat -c "%A %a %U:%G %n" /home/toy-ana /srv/toy-app/secret.txt /etc/toy-lab/open.conf /etc/sudoers 2>/dev/null || true
+drwxr-x--- 750 toy-ana:toy-ana /home/toy-ana
+-rw------- 600 toy-ana:toy-ana /srv/toy-app/secret.txt
+-rw-r--r-- 644 root:root /etc/toy-lab/open.conf
+-r--r----- 440 root:root /etc/sudoers
+
+$ find /etc -xdev -type f -perm -0002 -print 2>/dev/null || true
+
+$ find /home -maxdepth 1 -mindepth 1 -type d -printf "%m %u:%g %p\n" 2>/dev/null || true
+750 toy-ana:toy-ana /home/toy-ana
+750 labuser:labuser /home/labuser
+
+===== Registros recientes =====
+
+$ journalctl -n 40 --no-pager 2>/dev/null || echo "(journalctl no disponible)"
+Dec 05 15:25:20 lab-host auditd[1768]: Error sending enable request (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1768]: Unable to set initial audit startup state to 'enable', exiting
+Dec 05 15:25:20 lab-host auditd[1768]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host auditd[1768]: Error setting audit daemon pid (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1767]: Cannot daemonize (Success)
+Dec 05 15:25:20 lab-host auditd[1767]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Control process exited, code=exited, status=1/FAILURE
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Failed with result 'exit-code'.
+Dec 05 15:25:20 lab-host systemd[1]: Failed to start auditd.service - Security Auditing Service.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Scheduled restart job, restart counter is at 3.
+Dec 05 15:25:20 lab-host systemd[1]: Starting auditd.service - Security Auditing Service...
+Dec 05 15:25:20 lab-host auditd[1772]: No plugins found, not dispatching events
+Dec 05 15:25:20 lab-host auditd[1772]: Error sending status request (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1772]: Error sending enable request (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1772]: Unable to set initial audit startup state to 'enable', exiting
+Dec 05 15:25:20 lab-host auditd[1772]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host auditd[1772]: Error setting audit daemon pid (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1771]: Cannot daemonize (Success)
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Control process exited, code=exited, status=1/FAILURE
+Dec 05 15:25:20 lab-host auditd[1771]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Failed with result 'exit-code'.
+Dec 05 15:25:20 lab-host systemd[1]: Failed to start auditd.service - Security Auditing Service.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Scheduled restart job, restart counter is at 4.
+Dec 05 15:25:20 lab-host systemd[1]: Starting auditd.service - Security Auditing Service...
+Dec 05 15:25:20 lab-host auditd[1777]: No plugins found, not dispatching events
+Dec 05 15:25:20 lab-host auditd[1777]: Error sending status request (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1777]: Error sending enable request (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1777]: Unable to set initial audit startup state to 'enable', exiting
+Dec 05 15:25:20 lab-host auditd[1777]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host auditd[1777]: Error setting audit daemon pid (Operation not permitted)
+Dec 05 15:25:20 lab-host auditd[1776]: Cannot daemonize (Success)
+Dec 05 15:25:20 lab-host auditd[1776]: The audit daemon is exiting.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Control process exited, code=exited, status=1/FAILURE
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Failed with result 'exit-code'.
+Dec 05 15:25:20 lab-host systemd[1]: Failed to start auditd.service - Security Auditing Service.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Scheduled restart job, restart counter is at 5.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Start request repeated too quickly.
+Dec 05 15:25:20 lab-host systemd[1]: auditd.service: Failed with result 'exit-code'.
+Dec 05 15:25:20 lab-host systemd[1]: Failed to start auditd.service - Security Auditing Service.
+Dec 05 15:25:25 lab-host wsl-pro-service[200]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/labuser/.ubuntupro/.address": open /mnt/c/Users/labuser/.ubuntupro/.address: no such file or directory
+
+$ last -n 10 2>/dev/null || true
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:25   still running
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:22 - 15:24  (00:02)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:21 - 15:22  (00:01)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 15:20 - 15:20  (00:00)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 14:28 - 15:20  (00:51)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 14:26 - 14:26  (00:00)
+reboot   system boot  6.18.58.1-micros Sat Dec  5 03:00 - 03:00  (00:00)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:33 - 14:42  (01:09)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:27 - 13:28  (00:00)
+reboot   system boot  6.18.58.1-micros Fri Dec  4 13:26 - 13:27  (00:00)
+
+wtmp begins Fri Dec  4 13:26:45 2026

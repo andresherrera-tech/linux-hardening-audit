@@ -1,0 +1,57 @@
+audit.sh 1.5.1 - Ubuntu 24.04.5 LTS
+Host: lab-host | Kernel: 6.18.58.1-microsoft-standard-WSL2 | Usuario: root | Root: si
+
+ID       SEV    ESTADO DETALLE
+
+-- SISTEMA --
+SYS-01   MEDIA  PASS   Ubuntu 24.04.5 LTS (kernel 6.18.58.1-microsoft-standard-WSL2)
+SYS-02   ALTA   FAIL   35 paquetes actualizables (0 de seguridad)
+SYS-03   MEDIA  PASS   unattended-upgrades instalado y habilitado
+SYS-04   BAJA   PASS   reloj sincronizado por NTP
+SYS-05   MEDIA  FAIL   AppArmor presente pero deshabilitado
+
+-- ACCESOS --
+ACC-01   ALTA   PASS   unico UID 0: root
+ACC-02   ALTA   PASS   ninguna cuenta con contrasena vacia
+ACC-03   ALTA   PASS   PermitRootLogin no
+ACC-04   ALTA   PASS   PasswordAuthentication no (solo claves)
+ACC-05   ALTA   PASS   PermitEmptyPasswords no
+ACC-06   MEDIA  PASS   MaxAuthTries 3
+ACC-07   MEDIA  FAIL   sin bloqueo por intentos fallidos (pam_faillock/pam_tally2)
+ACC-08   MEDIA  FAIL   sin politica de calidad de contrasenas
+ACC-09   MEDIA  PASS   UMASK=027 PASS_MAX_DAYS=90 INACTIVE=30
+ACC-10   MEDIA  PASS   grupo sudo con 1 integrantes
+
+-- RED --
+NET-01   ALTA   PASS   ufw activo
+NET-02   MEDIA  PASS   sin puertos TCP/UDP escuchando en todas las interfaces
+NET-03   MEDIA  PASS   net.ipv4.ip_forward = 0
+NET-04   MEDIA  PASS   accept_redirects all=0 default=0
+NET-05   MEDIA  PASS   accept_source_route all=0 default=0
+NET-06   BAJA   PASS   rp_filter all=2 default=2
+NET-07   BAJA   PASS   net.ipv4.tcp_syncookies = 1
+NET-08   ALTA   PASS   sin servicios inseguros (telnet/rsh/tftp/ftp)
+
+-- ARCHIVOS --
+FS-01    ALTA   PASS   /etc/shadow 640 root:shadow
+FS-02    MEDIA  PASS   passwd 644, group 644, gshadow 640
+FS-03    MEDIA  PASS   /tmp con sticky bit (1777)
+FS-04    MEDIA  PASS   sin archivos world-writable en /etc
+FS-05    MEDIA  PASS   homes sin permisos para otros usuarios
+FS-06    BAJA   PASS   sin binarios SUID/SGID fuera de la linea base
+
+-- KERNEL --
+KRN-01   ALTA   PASS   ASLR completo (randomize_va_space=2)
+KRN-02   MEDIA  PASS   dmesg restringido a root (dmesg_restrict=1)
+KRN-03   MEDIA  PASS   punteros del kernel ocultos (kptr_restrict=1)
+KRN-04   MEDIA  PASS   ptrace restringido (yama.ptrace_scope=1)
+KRN-05   MEDIA  PASS   core dumps de binarios SUID deshabilitados (suid_dumpable=0)
+
+-- AUDITORIA / LOG --
+LOG-01   MEDIA  PASS   journald con almacenamiento persistente
+LOG-02   ALTA   FAIL   auditd instalado pero inactivo
+LOG-03   MEDIA  PASS   rsyslog instalado y activo
+LOG-04   BAJA   PASS   logrotate configurado (/etc/logrotate.conf)
+
+Resumen: 38 controles | PASS 33 | FAIL 5 | WARN 0 | SKIP 0
+Cumplimiento (PASS sobre PASS+FAIL): 86%
