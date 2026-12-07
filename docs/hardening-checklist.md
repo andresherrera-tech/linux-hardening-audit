@@ -14,7 +14,7 @@ evaluado (nunca cuenta como `PASS`).
 | ID | Sev | Qué evalúa | Esperado | Antes | Después |
 |---|---|---|---|---|---|
 | SYS-01 | MEDIA | Versión de Ubuntu y kernel | Ubuntu LTS soportada | PASS | PASS |
-| SYS-02 | ALTA | Paquetes actualizables (`apt-get -s upgrade`) | 0 pendientes | FAIL (37) | FAIL (35) |
+| SYS-02 | ALTA | Paquetes actualizables (`apt-get -s upgrade`) | 0 pendientes | FAIL (35) | FAIL (35) |
 | SYS-03 | MEDIA | `unattended-upgrades` instalado y habilitado | activo | PASS | PASS |
 | SYS-04 | BAJA | Reloj sincronizado por NTP | sincronizado | PASS | PASS |
 | SYS-05 | MEDIA | AppArmor habilitado | `enabled` | FAIL | FAIL |
@@ -95,11 +95,12 @@ después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
 
 El cumplimiento se calcula sobre `PASS + FAIL + WARN`. Los `SKIP` no cuentan.
-Las muestras se capturaron con 1.5.1, que no contaba los `WARN`: por eso su
-resumen dice 62%.
+El porcentaje se trunca: `22/38 = 57,8%` se muestra `57%` y `33/38 = 86,8%` se
+muestra `86%`; nunca se redondea hacia arriba.
 
 Con `--explain`, el script agrega dos líneas por control: el riesgo que cubre y
-el comando o cambio que lo corrige.
+el comando o cambio que lo corrige. La salida completa está en
+`docs/samples/explain.txt`.
 
 ## Qué corrige cada script
 

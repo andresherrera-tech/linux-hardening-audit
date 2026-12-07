@@ -395,17 +395,17 @@ check_NET_01() {
       ufw_note="ufw activo pero con politica por defecto permisiva"
     fi
   fi
-  # nftables e iptables solo cuentan si tienen una politica o regla de bloqueo:
-  # una tabla o cadena vacia no filtra nada.
+  # nftables cuenta solo si la cadena base de input tiene politica de bloqueo:
+  # los nombres ufw-reject-* o una tabla vacia no filtran nada.
   if have nft; then
-    if nft list ruleset 2>/dev/null | grep -qE 'policy[[:space:]]+(drop|reject)|\b(drop|reject)\b'; then
-      pass "nftables con politica de bloqueo"; return
+    if nft list ruleset 2>/dev/null | grep -qE 'hook input[^;]*policy (drop|reject)'; then
+      pass "nftables con politica drop/reject en input"; return
     fi
   fi
   if have iptables; then
     if iptables -S 2>/dev/null \
-      | grep -qE '^-P (INPUT|FORWARD) (DROP|REJECT)$|^-A .* -j (DROP|REJECT)( |$)'; then
-      pass "iptables con reglas de bloqueo"; return
+      | grep -qE '^-P (INPUT|FORWARD) (DROP|REJECT)$|^-A (INPUT|FORWARD) .* -j (DROP|REJECT)( |$)'; then
+      pass "iptables con politica o regla de bloqueo"; return
     fi
   fi
   if [[ -n "$ufw_note" ]]; then

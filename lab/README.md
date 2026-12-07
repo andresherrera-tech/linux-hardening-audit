@@ -106,12 +106,21 @@ Debe aparecer `127.0.0.1:2222` y `0.0.0.0:8080`, **nunca** `0.0.0.0:22`.
 ## 6. Foto "antes"
 
 ```bash
-sudo bash audit.sh | tee docs/samples/antes.txt
-sudo bash lab/inventory.sh > docs/samples/inventario-antes.txt
+sudo bash audit.sh | tee /tmp/antes.txt
+sudo bash audit.sh --explain | tee /tmp/explain.txt
+sudo bash lab/inventory.sh > /tmp/inventario-antes.txt
+```
+
+Se escribe en `/tmp` y no en `docs/samples/`: la salida trae el hostname y el
+usuario reales. Antes de publicar, redactar:
+
+```bash
+sed -i 's/<hostname-real>/lab-host/g' /tmp/antes.txt /tmp/explain.txt \
+  /tmp/inventario-antes.txt
 ```
 
 Anotar el resumen (`PASS`, `FAIL`, `WARN`, `SKIP`, cumplimiento). En este
-laboratorio: `PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%` con la métrica 1.6.0.
+laboratorio: `PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%`.
 
 ## 7. Remediación
 
@@ -143,10 +152,11 @@ Deja su propio backup en
 ## 8. Foto "después"
 
 ```bash
-sudo bash audit.sh | tee docs/samples/despues.txt
-sudo bash lab/inventory.sh > docs/samples/inventario-despues.txt
+sudo bash audit.sh | tee /tmp/despues.txt
+sudo bash lab/inventory.sh > /tmp/inventario-despues.txt
 ```
 
+Mismo cuidado: redactar el hostname antes de copiar a `docs/samples/`.
 Comparar con `antes.txt`. En este laboratorio: `57%` → `86%`, con once
 controles corregidos y el puerto `8080` cerrado.
 

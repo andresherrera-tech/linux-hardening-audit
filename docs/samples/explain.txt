@@ -1,0 +1,133 @@
+audit.sh 1.6.0 - Ubuntu 24.04.5 LTS
+Host: lab-host | Kernel: 6.18.58.1-microsoft-standard-WSL2 | Usuario: root | Root: si
+
+ID       SEV    ESTADO DETALLE
+
+-- SISTEMA --
+SYS-01   MEDIA  PASS   Ubuntu 24.04.5 LTS (kernel 6.18.58.1-microsoft-standard-WSL2)
+         Riesgo: un SO sin soporte deja de recibir parches de seguridad
+         Arreglo: usar una LTS soportada y planear la migracion
+SYS-02   ALTA   FAIL   35 paquetes actualizables (0 de seguridad)
+         Riesgo: paquetes sin actualizar acumulan vulnerabilidades conocidas
+         Arreglo: sudo apt update && sudo apt upgrade
+SYS-03   MEDIA  PASS   unattended-upgrades instalado y habilitado
+         Riesgo: los parches de seguridad no se instalan solos
+         Arreglo: instalar unattended-upgrades y habilitarlo
+SYS-04   BAJA   PASS   reloj sincronizado por NTP
+         Riesgo: un reloj desviado rompe logs, TLS y tickets de autenticacion
+         Arreglo: habilitar systemd-timesyncd o chrony
+SYS-05   MEDIA  FAIL   AppArmor presente pero deshabilitado
+         Riesgo: sin AppArmor un proceso comprometido no queda confinado
+         Arreglo: instalar apparmor, habilitar el LSM y cargar perfiles
+
+-- ACCESOS --
+ACC-01   ALTA   PASS   unico UID 0: root
+         Riesgo: cualquier otra cuenta con UID 0 es root encubierto
+         Arreglo: dejar solo root con UID 0 y revisar /etc/passwd
+ACC-02   ALTA   PASS   ninguna cuenta con contrasena vacia
+         Riesgo: una cuenta sin contrasena entra sin autenticarse
+         Arreglo: sudo passwd -l <cuenta> para bloquearla
+ACC-03   ALTA   WARN   PermitRootLogin without-password (clave permitida, password no)
+         Riesgo: habilitar root por SSH amplifica la fuerza bruta
+         Arreglo: PermitRootLogin no en sshd_config
+ACC-04   ALTA   FAIL   PasswordAuthentication yes
+         Riesgo: la contrasena por SSH es blanco de diccionario
+         Arreglo: PasswordAuthentication no y autenticacion por clave
+ACC-05   ALTA   PASS   PermitEmptyPasswords no
+         Riesgo: una contrasena vacia permite login directo
+         Arreglo: PermitEmptyPasswords no
+ACC-06   MEDIA  FAIL   MaxAuthTries 6 (esperado <= 4)
+         Riesgo: muchos intentos por conexion facilitan adivinar claves
+         Arreglo: MaxAuthTries 4 o menos
+ACC-07   MEDIA  FAIL   sin bloqueo por intentos fallidos (pam_faillock/pam_tally2)
+         Riesgo: sin bloqueo se pueden probar credenciales sin limite
+         Arreglo: instalar libpam-modules y configurar pam_faillock deny=5
+ACC-08   MEDIA  FAIL   sin politica de calidad de contrasenas
+         Riesgo: contrasenas debiles caen por ataque de diccionario
+         Arreglo: pam_pwquality con minlen=12 y complejidad
+ACC-09   MEDIA  FAIL   ajustar: UMASK=022 PASS_MAX_DAYS=99999 PASS_MIN_DAYS=0 INACTIVE=?
+         Riesgo: un umask amplio y claves sin caducidad dejan cuentas debiles
+         Arreglo: UMASK 027, PASS_MAX_DAYS 90 e INACTIVE 30 en login.defs
+ACC-10   MEDIA  PASS   grupo sudo con 1 integrantes
+         Riesgo: muchos sudoers o NOPASSWD amplian el impacto de un robo
+         Arreglo: reducir el grupo sudo y exigir contrasena
+
+-- RED --
+NET-01   ALTA   FAIL   sin firewall con politica de bloqueo (ufw/nftables/iptables)
+         Riesgo: sin firewall cualquier puerto queda expuesto
+         Arreglo: ufw default deny incoming y ufw enable
+NET-02   MEDIA  WARN   1 puertos expuestos: tcp/0.0.0.0:8080 
+         Riesgo: servicios escuchando en todas las interfaces
+         Arreglo: bindear a 127.0.0.1 o cerrar el puerto
+NET-03   MEDIA  PASS   net.ipv4.ip_forward = 0
+         Riesgo: el forwarding convierte el host en router de un atacante
+         Arreglo: net.ipv4.ip_forward=0
+NET-04   MEDIA  FAIL   accept_redirects all=1 default=1 (esperado 0)
+         Riesgo: los redirects ICMP permiten manipular rutas
+         Arreglo: accept_redirects=0 en all y default
+NET-05   MEDIA  FAIL   accept_source_route all=0 default=1 (esperado 0)
+         Riesgo: el source routing permite saltar el camino previsto
+         Arreglo: accept_source_route=0 en all y default
+NET-06   BAJA   PASS   rp_filter all=2 default=2
+         Riesgo: sin rp_filter se acepta trafico con origen falsificado
+         Arreglo: rp_filter=1 en all y default
+NET-07   BAJA   PASS   net.ipv4.tcp_syncookies = 1
+         Riesgo: sin syncookies un SYN flood agota la tabla de conexiones
+         Arreglo: net.ipv4.tcp_syncookies=1
+NET-08   ALTA   PASS   sin servicios inseguros (telnet/rsh/tftp/ftp)
+         Riesgo: telnet, rsh y ftp viajan sin cifrar
+         Arreglo: desinstalarlos y usar ssh o sftp
+
+-- ARCHIVOS --
+FS-01    ALTA   PASS   /etc/shadow 640 root:shadow
+         Riesgo: un shadow legible expone los hashes de contrasena
+         Arreglo: chmod 640 root:shadow /etc/shadow
+FS-02    MEDIA  PASS   passwd 644, group 644, gshadow 640
+         Riesgo: passwd o group escribibles permiten escalar privilegios
+         Arreglo: chmod 644 /etc/passwd /etc/group y 640 /etc/gshadow
+FS-03    MEDIA  PASS   /tmp con sticky bit (1777)
+         Riesgo: un /tmp sin sticky bit permite borrar archivos ajenos
+         Arreglo: chmod 1777 /tmp
+FS-04    MEDIA  FAIL   1 archivos world-writable en /etc: /etc/toy-lab/open.conf 
+         Riesgo: un archivo world-writable en /etc se puede alterar
+         Arreglo: chmod o-w y revisar el dueno del archivo
+FS-05    MEDIA  WARN   homes accesibles por otros: toy-ana=755
+         Riesgo: un home abierto deja leer datos de otro usuario
+         Arreglo: chmod 750 en cada home y revisar grupos
+FS-06    BAJA   PASS   SUID/SGID de root, en la linea base y respaldados por un paquete
+         Riesgo: un SUID fuera de la linea base es una puerta a root
+         Arreglo: revisar con dpkg -S y quitar el bit con chmod u-s
+
+-- KERNEL --
+KRN-01   ALTA   PASS   ASLR completo (randomize_va_space=2)
+         Riesgo: sin ASLR es mas facil explotar errores de memoria
+         Arreglo: kernel.randomize_va_space=2
+KRN-02   MEDIA  FAIL   dmesg legible por usuarios (dmesg_restrict=0, esperado 1)
+         Riesgo: dmesg filtra direcciones y datos del kernel
+         Arreglo: kernel.dmesg_restrict=1
+KRN-03   MEDIA  PASS   punteros del kernel ocultos (kptr_restrict=1)
+         Riesgo: los punteros del kernel facilitan un exploit
+         Arreglo: kernel.kptr_restrict=1
+KRN-04   MEDIA  PASS   ptrace restringido (yama.ptrace_scope=1)
+         Riesgo: ptrace libre permite inyectar en otros procesos
+         Arreglo: kernel.yama.ptrace_scope=1
+KRN-05   MEDIA  PASS   core dumps de binarios SUID deshabilitados (suid_dumpable=0)
+         Riesgo: un core dump de un SUID puede filtrar secretos
+         Arreglo: fs.suid_dumpable=0
+
+-- AUDITORIA / LOG --
+LOG-01   MEDIA  PASS   journald con almacenamiento persistente
+         Riesgo: un journal volatil pierde evidencia al reiniciar
+         Arreglo: Storage=persistent y crear /var/log/journal
+LOG-02   ALTA   FAIL   auditd instalado pero inactivo
+         Riesgo: sin auditd no hay traza de syscalls ni de cambios
+         Arreglo: instalar auditd y habilitarlo (requiere kernel con audit)
+LOG-03   MEDIA  PASS   rsyslog instalado y activo
+         Riesgo: sin syslog clasico se pierden logs de servicios
+         Arreglo: instalar rsyslog y habilitarlo
+LOG-04   BAJA   PASS   logrotate configurado (/etc/logrotate.conf)
+         Riesgo: logs sin rotacion llenan el disco
+         Arreglo: instalar logrotate y revisar /etc/logrotate.conf
+
+Resumen: 38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0
+Cumplimiento (PASS sobre PASS+FAIL+WARN): 57%

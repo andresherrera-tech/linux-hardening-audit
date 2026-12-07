@@ -49,6 +49,10 @@ y "no se pudo medir".
 porcentaje. Por eso el resumen muestra siempre los cuatro contadores y no solo
 el porcentaje.
 
+El resultado se trunca, no se redondea: `22/38 = 57,8%` se publica `57%` y
+`33/38 = 86,8%` se publica `86%`. Es una decisión conservadora: redondear hacia
+arriba mostraría un cumplimiento que no existe.
+
 ## 5. SSH solo en loopback
 
 **Decisión:** instalar `openssh-server` escuchando en `127.0.0.1:2222`, con un

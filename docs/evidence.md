@@ -2,7 +2,8 @@
 
 Registro de la auditoría y la remediación ejecutadas en el laboratorio. Las
 salidas crudas están en `docs/samples/antes.txt`, `docs/samples/despues.txt` y
-los inventarios `inventario-antes.txt` / `inventario-despues.txt`.
+`docs/samples/explain.txt`; los inventarios, en `inventario-antes.txt` /
+`inventario-despues.txt`.
 
 ## Entorno
 
@@ -12,9 +13,9 @@ los inventarios `inventario-antes.txt` / `inventario-despues.txt`.
 | Kernel | `6.18.58.1-microsoft-standard-WSL2` |
 | Host | `lab-host` (redactado) |
 | Virtualización | WSL2 sobre Windows, con systemd |
-| Usuario | `labuser` (sudo, redactado) |
-| `audit.sh` | 1.5.1 en las muestras · 1.6.0 para la métrica y `--explain` · 38 controles |
-| `hardening.sh` | 0.1.1 |
+| Usuario | `root` (la auditoría se ejecuta con `sudo`) |
+| `audit.sh` | 1.6.0 · 38 controles |
+| `hardening.sh` | 0.1.2 |
 | Herramientas | `shellcheck 0.9.0`, `jq 1.7`, `bash 5.2.21` |
 
 ## Cómo se capturó
@@ -23,9 +24,10 @@ los inventarios `inventario-antes.txt` / `inventario-despues.txt`.
 # 1. montar el laboratorio descartable
 sudo bash lab/setup-lab.sh
 
-# 2. foto inicial, como root
-sudo bash audit.sh | tee docs/samples/antes.txt
-sudo bash lab/inventory.sh > docs/samples/inventario-antes.txt
+# 2. foto inicial, como root, en un temporal
+sudo bash audit.sh | tee /tmp/antes.txt
+sudo bash audit.sh --explain | tee /tmp/explain.txt
+sudo bash lab/inventory.sh > /tmp/inventario-antes.txt
 
 # 3. remediación: plan, aplicación y hardening manual del lab
 sudo bash hardening.sh
@@ -33,8 +35,12 @@ sudo bash hardening.sh --apply
 sudo bash lab/hardening-lab.sh
 
 # 4. foto final
-sudo bash audit.sh | tee docs/samples/despues.txt
-sudo bash lab/inventory.sh > docs/samples/inventario-despues.txt
+sudo bash audit.sh | tee /tmp/despues.txt
+sudo bash lab/inventory.sh > /tmp/inventario-despues.txt
+
+# 5. redactar antes de publicar: hostname real -> lab-host
+sed -i 's/<hostname-real>/lab-host/g' /tmp/antes.txt /tmp/despues.txt \
+  /tmp/explain.txt /tmp/inventario-*.txt
 ```
 
 `hardening.sh --apply` deja un backup en
@@ -50,9 +56,9 @@ antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%
 después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
 
-Las cifras usan la métrica de 1.6.0 (`PASS + FAIL + WARN`). Las muestras de
-`docs/samples/` se capturaron con 1.5.1; su resumen dice 62% porque no contaba
-los `WARN`.
+El porcentaje se trunca: `22/38 = 57,8%` se muestra `57%` y `33/38 = 86,8%` se
+muestra `86%`. Nunca se redondea hacia arriba: el número publicado no puede ser
+mayor que el real.
 
 ## Controles que cambiaron (11)
 
@@ -62,7 +68,7 @@ los `WARN`.
 | `ACC-04` | ALTA | FAIL | PASS | `PasswordAuthentication no` |
 | `ACC-06` | MEDIA | FAIL | PASS | `MaxAuthTries 3` |
 | `ACC-09` | MEDIA | FAIL | PASS | `UMASK=027 PASS_MAX_DAYS=90 INACTIVE=30` |
-| `NET-01` | ALTA | FAIL | PASS | `ufw activo` |
+| `NET-01` | ALTA | FAIL | PASS | `ufw` activo con default incoming deny |
 | `NET-02` | MEDIA | WARN | PASS | sin puertos en `0.0.0.0` |
 | `NET-04` | MEDIA | FAIL | PASS | `accept_redirects all=0 default=0` |
 | `NET-05` | MEDIA | FAIL | PASS | `accept_source_route all=0 default=0` |
@@ -86,7 +92,7 @@ los `WARN`.
 - **FAIL 5**: diferencia real entre el estado y lo esperado.
 - **WARN 0**: no queda ninguna revisión manual pendiente de clasificar.
 - **SKIP 0**: el laboratorio permitió evaluar los 38, incluidos los cuatro de SSH.
-- **86%**: `100 × 33 / (33 + 5)`.
+- **86%**: `100 × 33 / (33 + 5 + 0)`, truncado.
 
 ## Límites del laboratorio
 

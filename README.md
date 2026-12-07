@@ -21,8 +21,8 @@ dos líneas: el riesgo que cubre y cómo se arregla.
 
 ## Laboratorio descartable
 
-El brief pide usuarios y servicios de juguete, no una máquina real. `lab/` crea
-y retira ese escenario:
+El escenario usa usuarios y servicios de juguete, no una máquina real. `lab/`
+crea y retira ese escenario:
 
 | Elemento | Para qué |
 |---|---|
@@ -44,15 +44,17 @@ sudo bash lab/teardown-lab.sh --revert  # deshace el hardening
 ## Resultado real
 
 Medido en Ubuntu 24.04.5 sobre WSL2 (kernel `6.18.58.1-microsoft-standard-WSL2`),
-con el laboratorio completo:
+con el laboratorio completo. Las salidas crudas están en
+[antes.txt](docs/samples/antes.txt) y [despues.txt](docs/samples/despues.txt);
+el detalle, en [docs/evidence.md](docs/evidence.md).
 
 ```text
 antes    38 controles | PASS 22 | FAIL 13 | WARN 3 | SKIP 0 | 57%
 después  38 controles | PASS 33 | FAIL  5 | WARN 0 | SKIP 0 | 86%
 ```
 
-El 57% aplica la métrica de 1.6.0. Las muestras crudas se capturaron con
-1.5.1, que no contaba los `WARN`, y por eso su resumen dice 62%.
+El porcentaje se trunca: `22/38 = 57,8%` se muestra `57%` y `33/38 = 86,8%` se
+muestra `86%`. No se redondea hacia arriba para no inflar el cumplimiento.
 
 Once controles pasaron a `PASS`:
 
@@ -70,8 +72,12 @@ Once controles pasaron a `PASS`:
 | `FS-05` | WARN | PASS | homes sin permisos para otros |
 | `KRN-02` | FAIL | PASS | `dmesg_restrict=1` |
 
-Evidencia cruda en `docs/samples/antes.txt` y `docs/samples/despues.txt`. El
-inventario del sistema, en `docs/samples/inventario-antes.txt` y `docs/samples/inventario-despues.txt`.
+Evidencia cruda: [antes.txt](docs/samples/antes.txt),
+[despues.txt](docs/samples/despues.txt) y
+[explain.txt](docs/samples/explain.txt), con la salida de `--explain`. Los
+inventarios del sistema están en
+[inventario-antes.txt](docs/samples/inventario-antes.txt) y
+[inventario-despues.txt](docs/samples/inventario-despues.txt).
 
 ## Los 38 controles
 
@@ -79,12 +85,14 @@ inventario del sistema, en `docs/samples/inventario-antes.txt` y `docs/samples/i
 |---|---|---|
 | `SYS` | Versión, parches, actualizaciones automáticas, NTP, AppArmor | 5 |
 | `ACC` | UID 0, cuentas sin contraseña, SSH, PAM, `login.defs`, sudo | 10 |
-| `NET` | Firewall, puertos, forwarding, ICMP, `rp_filter`, servicios inseguros | 8 |
+| `NET` | Firewall, puertos, forwarding, redirects, `rp_filter`, servicios inseguros | 8 |
 | `FS` | Permisos de `/etc/shadow`, `passwd`, `/tmp`, homes, SUID/SGID | 6 |
 | `KRN` | ASLR, `dmesg`, punteros del kernel, `ptrace`, core dumps | 5 |
 | `LOG` | journald, auditd, rsyslog, logrotate | 4 |
 
-Catálogo completo, con valor esperado y estado: `docs/hardening-checklist.md`.
+Catálogo completo, con valor esperado y estado:
+[docs/hardening-checklist.md](docs/hardening-checklist.md). Las decisiones de
+diseño y sus contras, en [docs/tradeoffs.md](docs/tradeoffs.md).
 
 ## Uso
 
@@ -95,8 +103,9 @@ sudo ./audit.sh
 # con el riesgo y el arreglo de cada control
 sudo ./audit.sh --explain
 
-# guardar evidencia
-sudo ./audit.sh | tee docs/samples/despues.txt
+# guardar evidencia en un temporal
+sudo ./audit.sh | tee /tmp/despues.txt
+sudo ./audit.sh --explain | tee /tmp/explain.txt
 
 # hardening: por defecto solo muestra el plan
 sudo ./hardening.sh
@@ -109,6 +118,10 @@ sudo ./hardening.sh --rollback
 eso queda en `lab/hardening-lab.sh` o como paso manual, para no arriesgar un
 bloqueo de `sudo`.
 
+Las capturas publicadas se redactaron antes de commitear: el hostname real se
+reemplazó por `lab-host` y no aparece ningún nombre de usuario personal. Por eso
+los ejemplos escriben en `/tmp` y no directo en `docs/samples/`.
+
 ## Qué queda pendiente (y por qué)
 
 | ID | Severidad | Pendiente | Motivo |
@@ -119,8 +132,10 @@ bloqueo de `sudo`.
 | `ACC-08` | MEDIA | `pam_pwquality` | Requiere paquete y edición de PAM |
 | `LOG-02` | ALTA | `auditd` inactivo | El kernel de WSL niega el netlink de auditoría |
 
-Los cinco son fallos honestos del entorno, no del script. `LOG-02` sí se
-instaló: queda `FAIL` porque el servicio no puede arrancar en WSL.
+Son fallos del entorno o decisiones deliberadas, no del script. `SYS-05` y
+`LOG-02` son límites de WSL2 (`LOG-02` sí se instaló: queda `FAIL` porque el
+servicio no arranca). `SYS-02`, `ACC-07` y `ACC-08` se dejan manuales a
+propósito para no cambiar el sistema fuera de una ventana controlada.
 
 ## Decisión de diseño: backups fuera de `/mnt/c`
 
@@ -143,6 +158,7 @@ linux-hardening-audit/
 │   └── samples/
 │       ├── antes.txt
 │       ├── despues.txt
+│       ├── explain.txt
 │       ├── inventario-antes.txt
 │       └── inventario-despues.txt
 ├── lab/

@@ -9,7 +9,7 @@ say() { printf '%s\n' "$*"; }
 say "== archivos =="
 for f in README.md lab/README.md \
          docs/evidence.md docs/hardening-checklist.md docs/tradeoffs.md \
-         docs/samples/antes.txt docs/samples/despues.txt \
+         docs/samples/antes.txt docs/samples/despues.txt docs/samples/explain.txt \
          docs/samples/inventario-antes.txt docs/samples/inventario-despues.txt \
          lab/setup-lab.sh lab/hardening-lab.sh lab/teardown-lab.sh lab/inventory.sh; do
   if [[ -f "$f" ]]; then
@@ -61,6 +61,22 @@ if [[ "${n_x:-0}" -eq 38 ]]; then
   say "OK   38 explicaciones de riesgo"
 else
   say "FAIL se esperaban 38 explicaciones, hay ${n_x:-0}"; fail=1
+fi
+
+say "== muestras =="
+v=$(awk -F'"' '/^VERSION=/{print $2}' audit.sh)
+for s in antes despues; do
+  if head -1 "docs/samples/$s.txt" | grep -q "audit.sh $v "; then
+    say "OK   docs/samples/$s.txt es de audit.sh $v"
+  else
+    say "FAIL docs/samples/$s.txt no es de audit.sh $v"; fail=1
+  fi
+done
+n_e=$(grep -c 'Riesgo:' docs/samples/explain.txt || true)
+if [[ "${n_e:-0}" -eq 38 ]]; then
+  say "OK   explain.txt trae 38 explicaciones"
+else
+  say "FAIL explain.txt trae ${n_e:-0} explicaciones, se esperaban 38"; fail=1
 fi
 
 say "== hardening dry-run =="

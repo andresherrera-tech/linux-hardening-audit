@@ -1,4 +1,4 @@
-audit.sh 1.5.1 - Ubuntu 24.04.5 LTS
+audit.sh 1.6.0 - Ubuntu 24.04.5 LTS
 Host: lab-host | Kernel: 6.18.58.1-microsoft-standard-WSL2 | Usuario: root | Root: si
 
 ID       SEV    ESTADO DETALLE
@@ -23,7 +23,7 @@ ACC-09   MEDIA  PASS   UMASK=027 PASS_MAX_DAYS=90 INACTIVE=30
 ACC-10   MEDIA  PASS   grupo sudo con 1 integrantes
 
 -- RED --
-NET-01   ALTA   PASS   ufw activo
+NET-01   ALTA   PASS   ufw activo con default incoming deny
 NET-02   MEDIA  PASS   sin puertos TCP/UDP escuchando en todas las interfaces
 NET-03   MEDIA  PASS   net.ipv4.ip_forward = 0
 NET-04   MEDIA  PASS   accept_redirects all=0 default=0
@@ -38,7 +38,7 @@ FS-02    MEDIA  PASS   passwd 644, group 644, gshadow 640
 FS-03    MEDIA  PASS   /tmp con sticky bit (1777)
 FS-04    MEDIA  PASS   sin archivos world-writable en /etc
 FS-05    MEDIA  PASS   homes sin permisos para otros usuarios
-FS-06    BAJA   PASS   sin binarios SUID/SGID fuera de la linea base
+FS-06    BAJA   PASS   SUID/SGID de root, en la linea base y respaldados por un paquete
 
 -- KERNEL --
 KRN-01   ALTA   PASS   ASLR completo (randomize_va_space=2)
@@ -54,4 +54,4 @@ LOG-03   MEDIA  PASS   rsyslog instalado y activo
 LOG-04   BAJA   PASS   logrotate configurado (/etc/logrotate.conf)
 
 Resumen: 38 controles | PASS 33 | FAIL 5 | WARN 0 | SKIP 0
-Cumplimiento (PASS sobre PASS+FAIL): 86%
+Cumplimiento (PASS sobre PASS+FAIL+WARN): 86%
